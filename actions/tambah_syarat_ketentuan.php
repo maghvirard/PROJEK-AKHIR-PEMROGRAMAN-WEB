@@ -1,5 +1,4 @@
-
-<?php
+﻿<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 
@@ -11,81 +10,131 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $versi = trim($_POST["versi"] ?? "");
-$isi_ketentuan = trim($_POST["isi_ketentuan"] ?? "");
-$status = $_POST["status"] ?? "";
+$isiKetentuan = trim($_POST["isi_ketentuan"] ?? "");
+$status = trim($_POST["status"] ?? "");
+$idAdmin = (int) ($_SESSION["id_user"] ?? 0);
 
 if (
     $versi === "" ||
-    $isi_ketentuan === "" ||
-    !in_array($status, ["aktif", "nonaktif"], true)
+    strlen($versi) > 20 ||
+    $isiKetentuan === "" ||
+    !in_array($status, ["aktif", "tidak_aktif"], true) ||
+    $idAdmin <= 0
 ) {
     die("Data syarat dan ketentuan tidak valid.");
 }
 
-// Pastikan versi belum pernah digunakan
-$stmt = mysqli_prepare(
-    $conn,
-    "SELECT id_terms FROM terms_versions WHERE versi = ?"
-);
-
-mysqli_stmt_bind_param($stmt, "s", $versi);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
-
-if (mysqli_num_rows($result) > 0) {
-    die("Versi ketentuan tersebut sudah digunakan.");
-}
-
-mysqli_stmt_close($stmt);
-
-// Jika versi baru aktif, nonaktifkan versi aktif sebelumnya
 mysqli_begin_transaction($conn);
 
 try {
-    if ($status === "aktif") {
-        mysqli_query(
-            $conn,
-            "UPDATE terms_versions SET status = 'nonaktif' WHERE status = 'aktif'"
-        );
-    }
-
-    $stmt = mysqli_prepare(
+    // Periksa apakah versi sudah digunakan
+    $cek = mysqli_prepare(
         $conn,
-        "INSERT INTO terms_versions (versi, isi_ketentuan, status) VALUES (?, ?, ?)"
+        "SELECT id_terms FROM terms_versions WHERE versi = ?"
     );
 
+    if (!$cek) {
+        throw new Exception("Gagal memeriksa versi ketentuan.");
+    }
+
+    mysqli_stmt_bind_param($cek, "s", $versi);
+    mysqli_stmt_execute($cek);
+
+    $hasil = mysqli_stmt_get_result($cek);
+    $duplikat = mysqli_fetch_assoc($hasil);
+
+    mysqli_stmt_close($cek);
+
+    if ($duplikat) {
+        throw new Exception("Versi ketentuan tersebut sudah tersedia.");
+    }
+
+    // Jika versi baru aktif, nonaktifkan versi aktif sebelumnya
+    if ($status === "aktif") {
+        $nonaktifkan = mysqli_prepare(
+            $conn,
+            "UPDATE terms_versions SET status = 'tidak_aktif'
+             WHERE status = 'aktif'"
+        );
+
+        if (!$nonaktifkan) {
+            throw new Exception("Gagal memperbarui status ketentuan lama.");
+        }
+
+        if (!mysqli_stmt_execute($nonaktifkan)) {
+            throw new Exception("Gagal menonaktifkan ketentuan sebelumnya.");
+        }
+
+        mysqli_stmt_close($nonaktifkan);
+    }
+
+    // Simpan ketentuan baru
+    $simpan = mysqli_prepare(
+        $conn,
+        "INSERT INTO terms_versions (versi, isi_ketentuan, status)
+         VALUES (?, ?, ?)"
+    );
+
+    if (!$simpan) {
+        throw new Exception("Gagal menyiapkan penyimpanan ketentuan.");
+    }
+
     mysqli_stmt_bind_param(
-        $stmt,
+        $simpan,
         "sss",
         $versi,
-        $isi_ketentuan,
+        $isiKetentuan,
         $status
     );
 
-    mysqli_stmt_execute($stmt);
+    if (!mysqli_stmt_execute($simpan)) {
+        throw new Exception("Gagal menyimpan syarat dan ketentuan.");
+    }
 
-    $id_admin = $_SESSION["id_user"];
+    $idTermsBaru = mysqli_insert_id($conn);
+    mysqli_stmt_close($simpan);
+
+    // Catat aktivitas admin
     $aktivitas = "Menambahkan syarat dan ketentuan";
-    $detail = "Versi ketentuan: " . $versi;
+    $detail = "Menambahkan ketentuan versi " . $versi .
+              " dengan status " . $status;
 
     $log = mysqli_prepare(
         $conn,
-        "INSERT INTO activity_logs (id_user, aktivitas, detail) VALUES (?, ?, ?)"
+        "INSERT INTO activity_logs (id_user, aktivitas, detail)
+         VALUES (?, ?, ?)"
     );
 
-    mysqli_stmt_bind_param($log, "iss", $id_admin, $aktivitas, $detail);
-    mysqli_stmt_execute($log);
+    if (!$log) {
+        throw new Exception("Gagal menyiapkan log aktivitas.");
+    }
+
+    mysqli_stmt_bind_param(
+        $log,
+        "iss",
+        $idAdmin,
+        $aktivitas,
+        $detail
+    );
+
+    if (!mysqli_stmt_execute($log)) {
+        throw new Exception("Gagal mencatat aktivitas admin.");
+    }
+
+    mysqli_stmt_close($log);
 
     mysqli_commit($conn);
 
-    mysqli_stmt_close($log);
-    mysqli_stmt_close($stmt);
-
-    header("Location: ../admin/syarat_ketentuan.php?status=berhasil");
+    header("Location: ../admin/syarat_ketentuan.php?status=tambah_berhasil");
     exit;
 
 } catch (Throwable $e) {
     mysqli_rollback($conn);
-    die("Gagal menyimpan ketentuan: " . $e->getMessage());
+
+    die(htmlspecialchars(
+        $e->getMessage(),
+        ENT_QUOTES,
+        "UTF-8"
+    ));
 }
 ?>

@@ -1,29 +1,54 @@
 
 <?php
+
 require_once "../includes/auth.php";
 require_once "../config/database.php";
+require_once "../includes/csrf.php";
 
 wajibRole("karyawan");
 
 date_default_timezone_set("Asia/Jakarta");
 
+// Hanya menerima POST
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: ../karyawan/serah_terima.php");
     exit;
 }
 
+// Verifikasi CSRF
+$token = $_POST["csrf_token"] ?? null;
+
+if (!verifikasiTokenCSRF($token)) {
+    die("Permintaan tidak valid. Silakan muat ulang halaman.");
+}
+
+// Ambil data
 $id_booking = filter_input(INPUT_POST, "id_booking", FILTER_VALIDATE_INT);
 $id_booking_item = filter_input(INPUT_POST, "id_booking_item", FILTER_VALIDATE_INT);
-$id_user = (int)$_SESSION["id_user"];
+$id_user = (int) ($_SESSION["id_user"] ?? 0);
 
 $verifikasi = isset($_POST["verifikasi_identitas"]) ? 1 : 0;
 $catatan = trim($_POST["catatan"] ?? "");
 
-if (!$id_booking || !$id_booking_item || !$verifikasi || $catatan === "") {
+if (
+    !$id_booking ||
+    !$id_booking_item ||
+    !$id_user ||
+    !$verifikasi ||
+    $catatan === ""
+) {
     die("Data serah terima belum lengkap.");
 }
 
-// Cari ID karyawan
+// Pastikan kedua file tanda tangan tersedia
+if (
+    !isset($_FILES["ttd_penyewa"]) ||
+    !isset($_FILES["ttd_karyawan"])
+) {
+    die("Kedua tanda tangan wajib diunggah.");
+}
+
+// Cari karyawan aktif
 $stmt = mysqli_prepare($conn, "
     SELECT id_employee
     FROM employees
@@ -35,20 +60,25 @@ $stmt = mysqli_prepare($conn, "
 mysqli_stmt_bind_param($stmt, "i", $id_user);
 mysqli_stmt_execute($stmt);
 
-$data_karyawan = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$data_karyawan = mysqli_fetch_assoc(
+    mysqli_stmt_get_result($stmt)
+);
+
 mysqli_stmt_close($stmt);
 
 if (!$data_karyawan) {
     die("Data karyawan tidak ditemukan atau tidak aktif.");
 }
 
-$id_karyawan = (int)$data_karyawan["id_employee"];
+$id_karyawan = (int) $data_karyawan["id_employee"];
 
-// Validasi tanda tangan
-function validasiTandaTangan($file) {
+// Validasi file tanda tangan
+function validasiTandaTangan($file)
+{
     if (
-        !isset($file["error"]) ||
+        !isset($file["error"], $file["tmp_name"], $file["size"]) ||
         $file["error"] !== UPLOAD_ERR_OK ||
+        !is_uploaded_file($file["tmp_name"]) ||
         $file["size"] <= 0 ||
         $file["size"] > 2 * 1024 * 1024
     ) {
@@ -63,19 +93,21 @@ function validasiTandaTangan($file) {
 
     $mime = $info["mime"] ?? "";
 
-    return in_array($mime, ["image/png", "image/jpeg"], true)
-        ? $mime
-        : false;
+    if (!in_array($mime, ["image/png", "image/jpeg"], true)) {
+        return false;
+    }
+
+    return $mime;
 }
 
-$mime_penyewa = validasiTandaTangan($_FILES["ttd_penyewa"] ?? []);
-$mime_karyawan = validasiTandaTangan($_FILES["ttd_karyawan"] ?? []);
+$mime_penyewa = validasiTandaTangan($_FILES["ttd_penyewa"]);
+$mime_karyawan = validasiTandaTangan($_FILES["ttd_karyawan"]);
 
 if (!$mime_penyewa || !$mime_karyawan) {
-    die("Tanda tangan harus PNG/JPG dan maksimal 2 MB.");
+    die("Tanda tangan harus berupa PNG/JPG dan maksimal 2 MB.");
 }
 
-// Folder upload
+// Siapkan folder tanda tangan
 $folder = "../uploads/tanda_tangan/";
 
 if (!is_dir($folder) && !mkdir($folder, 0755, true)) {
@@ -93,11 +125,14 @@ $nama_karyawan = "karyawan_" . $id_booking_item . "_" .
 $path_penyewa = $folder . $nama_penyewa;
 $path_karyawan = $folder . $nama_karyawan;
 
-mysqli_begin_transaction($conn);
+$file_penyewa_tersimpan = false;
+$file_karyawan_tersimpan = false;
 
 try {
 
-    // Kunci booking dan periksa status
+    mysqli_begin_transaction($conn);
+
+    // Kunci booking dan periksa statusnya
     $stmt = mysqli_prepare($conn, "
         SELECT id_booking, id_user, status
         FROM bookings
@@ -108,17 +143,22 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id_booking);
     mysqli_stmt_execute($stmt);
 
-    $booking = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $booking = mysqli_fetch_assoc(
+        mysqli_stmt_get_result($stmt)
+    );
+
     mysqli_stmt_close($stmt);
 
     if (!$booking || $booking["status"] !== "dikonfirmasi") {
-        throw new Exception("Booking tidak valid atau belum dikonfirmasi.");
+        throw new Exception(
+            "Booking tidak valid atau belum dikonfirmasi."
+        );
     }
 
-    // Pastikan pembayaran berhasil dan jumlahnya sesuai
+    // Periksa pembayaran yang berhasil
+    // Gunakan kolom jumlah_bayar sesuai struktur tabel payments
     $stmt = mysqli_prepare($conn, "
-        SELECT
-            COALESCE(SUM(jumlah_bayar), 0) AS total_bayar
+        SELECT COALESCE(SUM(jumlah_bayar), 0) AS total_bayar
         FROM payments
         WHERE id_booking = ?
           AND status = 'berhasil'
@@ -127,29 +167,23 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id_booking);
     mysqli_stmt_execute($stmt);
 
-    $pembayaran = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $pembayaran = mysqli_fetch_assoc(
+        mysqli_stmt_get_result($stmt)
+    );
+
     mysqli_stmt_close($stmt);
 
-    $stmt = mysqli_prepare($conn, "
-        SELECT total_harga + total_deposit AS total_tagihan
-        FROM bookings
-        WHERE id_booking = ?
-    ");
+    $total_bayar = (float) $pembayaran["total_bayar"];
 
-    mysqli_stmt_bind_param($stmt, "i", $id_booking);
-    mysqli_stmt_execute($stmt);
+    $total_tagihan = (float) $booking["total_harga"]
+                   + (float) $booking["total_deposit"];
 
-    $tagihan = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-    mysqli_stmt_close($stmt);
-
-    if (
-        (float)$pembayaran["total_bayar"] <
-        (float)$tagihan["total_tagihan"]
-    ) {
+    if ($total_bayar < $total_tagihan) {
         throw new Exception("Pembayaran booking belum lunas.");
     }
 
-    // Pastikan item benar-benar milik booking tersebut
+    // Pastikan item merupakan bagian dari booking
+    // dan kunci data sepeda
     $stmt = mysqli_prepare($conn, "
         SELECT
             bi.id_booking_item,
@@ -163,10 +197,19 @@ try {
         FOR UPDATE
     ");
 
-    mysqli_stmt_bind_param($stmt, "ii", $id_booking_item, $id_booking);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ii",
+        $id_booking_item,
+        $id_booking
+    );
+
     mysqli_stmt_execute($stmt);
 
-    $item = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $item = mysqli_fetch_assoc(
+        mysqli_stmt_get_result($stmt)
+    );
+
     mysqli_stmt_close($stmt);
 
     if (!$item) {
@@ -188,23 +231,36 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
     mysqli_stmt_execute($stmt);
 
-    $sudah_diserahkan = mysqli_num_rows(mysqli_stmt_get_result($stmt)) > 0;
+    $sudah_diserahkan =
+        mysqli_stmt_get_result($stmt)->num_rows > 0;
+
     mysqli_stmt_close($stmt);
 
     if ($sudah_diserahkan) {
         throw new Exception("Sepeda sudah diserahkan sebelumnya.");
     }
 
-    // Pindahkan tanda tangan
-    if (!move_uploaded_file($_FILES["ttd_penyewa"]["tmp_name"], $path_penyewa)) {
+    // Simpan tanda tangan penyewa
+    if (!move_uploaded_file(
+        $_FILES["ttd_penyewa"]["tmp_name"],
+        $path_penyewa
+    )) {
         throw new Exception("Gagal menyimpan tanda tangan penyewa.");
     }
 
-    if (!move_uploaded_file($_FILES["ttd_karyawan"]["tmp_name"], $path_karyawan)) {
+    $file_penyewa_tersimpan = true;
+
+    // Simpan tanda tangan karyawan
+    if (!move_uploaded_file(
+        $_FILES["ttd_karyawan"]["tmp_name"],
+        $path_karyawan
+    )) {
         throw new Exception("Gagal menyimpan tanda tangan karyawan.");
     }
 
-    // Simpan tanda tangan
+    $file_karyawan_tersimpan = true;
+
+    // Simpan tanda tangan ke database
     $stmt = mysqli_prepare($conn, "
         INSERT INTO digital_signatures (
             id_booking,
@@ -216,7 +272,7 @@ try {
     ");
 
     $jenis = "penyewa";
-    $id_penyewa = (int)$booking["id_user"];
+    $id_penyewa = (int) $booking["id_user"];
 
     mysqli_stmt_bind_param(
         $stmt,
@@ -248,7 +304,7 @@ try {
 
     mysqli_stmt_close($stmt);
 
-    // Simpan serah terima
+    // Simpan data serah terima
     $stmt = mysqli_prepare($conn, "
         INSERT INTO rental_handovers (
             id_booking_item,
@@ -277,38 +333,42 @@ try {
 
     // Catat waktu sewa aktual
     $stmt = mysqli_prepare($conn, "
-    UPDATE booking_items
-    SET
-        waktu_mulai_aktual = NOW(),
-        waktu_selesai_aktual =
-            DATE_ADD(NOW(), INTERVAL durasi_jam HOUR)
-    WHERE id_booking_item = ?
+        UPDATE booking_items
+        SET
+            waktu_mulai_aktual = NOW(),
+            waktu_selesai_aktual =
+                DATE_ADD(NOW(), INTERVAL durasi_jam HOUR)
+        WHERE id_booking_item = ?
     ");
 
-mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
+    mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
 
-if (!mysqli_stmt_execute($stmt)) {
-    throw new Exception("Gagal memperbarui waktu sewa.");
-}
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal memperbarui waktu sewa.");
+    }
 
-mysqli_stmt_close($stmt);
+    mysqli_stmt_close($stmt);
 
-// Ubah status sepeda menjadi disewa
-$stmt = mysqli_prepare($conn, "
-    UPDATE bikes
-    SET status = 'disewa'
-    WHERE id_sepeda = ?
-");
+    // Ubah status sepeda menjadi disewa
+    $stmt = mysqli_prepare($conn, "
+        UPDATE bikes
+        SET status = 'disewa'
+        WHERE id_sepeda = ?
+          AND status = 'tersedia'
+    ");
 
-mysqli_stmt_bind_param($stmt, "i", $item["id_sepeda"]);
+    mysqli_stmt_bind_param($stmt, "i", $item["id_sepeda"]);
 
-if (!mysqli_stmt_execute($stmt)) {
-    throw new Exception("Gagal memperbarui status sepeda.");
-}
+    if (
+        !mysqli_stmt_execute($stmt) ||
+        mysqli_stmt_affected_rows($stmt) !== 1
+    ) {
+        throw new Exception("Gagal memperbarui status sepeda.");
+    }
 
-mysqli_stmt_close($stmt);
+    mysqli_stmt_close($stmt);
 
-    // Periksa seluruh item booking
+    // Periksa apakah seluruh sepeda sudah diserahkan
     $stmt = mysqli_prepare($conn, "
         SELECT
             COUNT(*) AS total_item,
@@ -323,17 +383,28 @@ mysqli_stmt_close($stmt);
         WHERE id_booking = ?
     ");
 
-    mysqli_stmt_bind_param($stmt, "ii", $id_booking, $id_booking);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ii",
+        $id_booking,
+        $id_booking
+    );
+
     mysqli_stmt_execute($stmt);
 
-    $hasil = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $hasil = mysqli_fetch_assoc(
+        mysqli_stmt_get_result($stmt)
+    );
+
     mysqli_stmt_close($stmt);
 
-    // Booking berlangsung setelah seluruh sepeda diserahkan
+    // Booking berlangsung jika seluruh sepeda sudah diserahkan
     if (
-        (int)$hasil["total_item"] > 0 &&
-        (int)$hasil["total_item"] === (int)$hasil["total_diserahkan"]
+        (int) $hasil["total_item"] > 0 &&
+        (int) $hasil["total_item"] ===
+        (int) $hasil["total_diserahkan"]
     ) {
+
         $stmt = mysqli_prepare($conn, "
             UPDATE bookings
             SET status = 'berlangsung'
@@ -350,17 +421,28 @@ mysqli_stmt_close($stmt);
         mysqli_stmt_close($stmt);
     }
 
-    // Catat aktivitas
+    // Catat aktivitas karyawan
     $aktivitas = "Serah terima sepeda";
+
     $detail = "Booking ID " . $id_booking .
         ", item booking ID " . $id_booking_item;
 
     $stmt = mysqli_prepare($conn, "
-        INSERT INTO activity_logs (id_user, aktivitas, detail)
+        INSERT INTO activity_logs (
+            id_user,
+            aktivitas,
+            detail
+        )
         VALUES (?, ?, ?)
     ");
 
-    mysqli_stmt_bind_param($stmt, "iss", $id_user, $aktivitas, $detail);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "iss",
+        $id_user,
+        $aktivitas,
+        $detail
+    );
 
     if (!mysqli_stmt_execute($stmt)) {
         throw new Exception("Gagal mencatat aktivitas.");
@@ -368,23 +450,30 @@ mysqli_stmt_close($stmt);
 
     mysqli_stmt_close($stmt);
 
+    // Simpan seluruh perubahan
     mysqli_commit($conn);
 
-    header("Location: ../karyawan/serah_terima.php?status=berhasil");
+    header(
+        "Location: ../karyawan/serah_terima.php?status=berhasil"
+    );
+
     exit;
 
 } catch (Throwable $e) {
 
     mysqli_rollback($conn);
 
-    if (file_exists($path_penyewa)) {
+    // Hapus file tanda tangan jika transaksi gagal
+    if ($file_penyewa_tersimpan && file_exists($path_penyewa)) {
         unlink($path_penyewa);
     }
 
-    if (file_exists($path_karyawan)) {
+    if ($file_karyawan_tersimpan && file_exists($path_karyawan)) {
         unlink($path_karyawan);
     }
 
-    die("Serah terima gagal: " .
-        htmlspecialchars($e->getMessage()));
+    die(
+        "Serah terima gagal: " .
+        htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8")
+    );
 }

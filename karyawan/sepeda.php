@@ -1,10 +1,12 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . "/../includes/auth.php";
+require_once __DIR__ . "/../config/database.php";
 
-// Mengambil data sepeda dan kategori
-$query = "
+wajibRole("karyawan");
+
+// Mengambil data armada sepeda dan kategori.
+$sql = "
     SELECT
         b.id_sepeda,
         b.kode_sepeda,
@@ -20,10 +22,10 @@ $query = "
     ORDER BY b.id_sepeda ASC
 ";
 
-$result = mysqli_query($conn, $query);
+$result = mysqli_query($conn, $sql);
 
 if (!$result) {
-    die("Gagal mengambil data sepeda: " . mysqli_error($conn));
+    die("Gagal mengambil data sepeda: " . htmlspecialchars(mysqli_error($conn)));
 }
 
 $sepeda = [];
@@ -38,15 +40,27 @@ $disewa = 0;
 $perawatan = 0;
 
 foreach ($sepeda as $item) {
-    if ($item['status'] === 'tersedia') {
+    if ($item["status"] === "tersedia") {
         $tersedia++;
-    } elseif ($item['status'] === 'disewa') {
+    }
+
+    if ($item["status"] === "disewa") {
         $disewa++;
     }
 
-    if ($item['kondisi'] !== 'baik') {
+    if ($item["kondisi"] !== "baik") {
         $perawatan++;
     }
+}
+
+function eSepeda($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, "UTF-8");
+}
+
+function labelSepeda($value)
+{
+    return ucwords(str_replace("_", " ", (string) $value));
 }
 ?>
 
@@ -55,77 +69,49 @@ foreach ($sepeda as $item) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Data Sepeda - Pegawai SaVi Ride</title>
+
+    <title>Data Sepeda - SaVi Ride</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: Arial, sans-serif;
         }
 
         body {
+            font-family: "Poppins", sans-serif;
             background: #f4f7fc;
             color: #26344a;
         }
 
-        .sidebar {
-            width: 245px;
-            height: 100vh;
-            position: fixed;
-            left: 0;
-            top: 0;
-            background: white;
-            padding: 27px 18px;
-            box-shadow: 3px 0 15px rgba(0,0,0,.05);
-            overflow-y: auto;
+        .main-content {
+            margin-left: 255px;
+            min-height: 100vh;
+            padding: 30px;
         }
 
-        .brand {
-            font-size: 25px;
-            font-weight: bold;
-            color: #3979cf;
-        }
-
-        .brand span {
-            color: #ef8eb8;
-        }
-
-        .role {
+        .breadcrumb {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
             color: #8995a8;
             font-size: 12px;
-            margin-top: 7px;
-            margin-bottom: 35px;
+            margin-bottom: 20px;
         }
 
-        .menu-title {
-            color: #a0aabb;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 20px 0 12px;
-        }
-
-        .menu a {
-            display: block;
-            padding: 12px 13px;
-            margin-bottom: 7px;
-            text-decoration: none;
-            color: #65738a;
-            border-radius: 9px;
-            font-size: 14px;
-        }
-
-        .menu a:hover,
-        .menu a.active {
-            background: #eaf3ff;
+        .breadcrumb a {
             color: #3979cf;
-            font-weight: bold;
+            text-decoration: none;
         }
 
-        .main {
-            margin-left: 245px;
-            padding: 30px;
+        .breadcrumb a:hover {
+            color: #245da9;
         }
 
         .topbar {
@@ -133,109 +119,191 @@ foreach ($sepeda as $item) {
             justify-content: space-between;
             align-items: center;
             gap: 15px;
-            margin-bottom: 28px;
-        }
-
-        .topbar h1 {
-            font-size: 24px;
-            color: #263f63;
-        }
-
-        .employee-label {
-            background: white;
-            color: #3979cf;
-            padding: 11px 17px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        .intro {
-            background: linear-gradient(120deg, #3979cf, #6da2e9);
-            padding: 25px;
-            border-radius: 16px;
-            color: white;
             margin-bottom: 25px;
         }
 
+        .topbar h1 {
+            color: #263f63;
+            font-size: 25px;
+            font-weight: 700;
+        }
+
+        .employee-label {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: #fff;
+            padding: 10px 16px;
+            border-radius: 12px;
+            color: #3979cf;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(35, 75, 125, .05);
+        }
+
+        .employee-icon {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            background: #eaf3ff;
+            font-weight: 700;
+        }
+
+        .intro {
+            background: linear-gradient(120deg, #245da9, #3979cf);
+            padding: 27px;
+            border-radius: 17px;
+            color: #fff;
+            margin-bottom: 23px;
+            box-shadow: 0 8px 22px rgba(57, 121, 207, .15);
+        }
+
+        .intro-label {
+            display: inline-block;
+            background: rgba(255, 255, 255, .16);
+            padding: 6px 11px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            letter-spacing: .5px;
+        }
+
         .intro h2 {
-            margin-bottom: 9px;
             font-size: 21px;
+            margin-bottom: 8px;
         }
 
         .intro p {
-            font-size: 14px;
-            line-height: 1.7;
+            max-width: 720px;
+            font-size: 12px;
+            line-height: 1.8;
+            color: #eaf3ff;
         }
 
         .summary {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 17px;
-            margin-bottom: 25px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
         }
 
         .summary-card {
-            background: white;
-            padding: 22px;
-            border-radius: 13px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            background: #fff;
+            padding: 21px;
+            border-radius: 15px;
+            border: 1px solid #edf1f7;
+            box-shadow: 0 4px 15px rgba(35, 75, 125, .04);
+        }
+
+        .summary-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 13px;
         }
 
         .summary-card p {
             color: #8995a8;
-            font-size: 13px;
-            margin-bottom: 10px;
+            font-size: 11px;
+            font-weight: 500;
         }
 
-        .summary-card h2 {
+        .summary-icon {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: #eaf3ff;
             color: #3979cf;
-            font-size: 27px;
+            font-weight: 700;
+            font-size: 14px;
         }
 
-        .summary-card:nth-child(2) h2 {
+        .summary-card:nth-child(2) .summary-icon {
+            background: #eaf3ff;
+            color: #3979cf;
+        }
+
+        .summary-card:nth-child(3) .summary-icon {
+            background: #fff0f6;
             color: #df6d9f;
         }
 
+        .summary-card:nth-child(4) .summary-icon {
+            background: #fff5e7;
+            color: #c18424;
+        }
+
+        .summary-card h2 {
+            color: #245da9;
+            font-size: 27px;
+            font-weight: 700;
+        }
+
         .summary-card:nth-child(3) h2 {
-            color: #d69a36;
+            color: #df6d9f;
+        }
+
+        .summary-card:nth-child(4) h2 {
+            color: #c18424;
         }
 
         .content {
-            background: white;
-            padding: 23px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            background: #fff;
+            padding: 24px;
+            border-radius: 16px;
+            border: 1px solid #edf1f7;
+            box-shadow: 0 4px 15px rgba(35, 75, 125, .04);
         }
 
         .content-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 15px;
             flex-wrap: wrap;
+            gap: 15px;
             margin-bottom: 20px;
         }
 
         .content-header h2 {
             color: #263f63;
-            font-size: 19px;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .content-header p {
+            color: #8995a8;
+            font-size: 11px;
+            margin-top: 5px;
         }
 
         .search-box {
-            padding: 11px 13px;
+            width: 320px;
+            max-width: 100%;
+            padding: 11px 14px;
             border: 1px solid #e0e7f0;
-            border-radius: 8px;
+            border-radius: 10px;
             outline: none;
-            font-size: 13px;
-            min-width: 240px;
+            font-family: inherit;
+            font-size: 11px;
+            color: #26344a;
+            background: #fff;
         }
 
         .search-box:focus {
             border-color: #3979cf;
+            box-shadow: 0 0 0 3px rgba(57, 121, 207, .08);
         }
 
         .table-wrapper {
+            width: 100%;
             overflow-x: auto;
         }
 
@@ -245,32 +313,62 @@ foreach ($sepeda as $item) {
             border-collapse: collapse;
         }
 
-        th, td {
-            padding: 14px 13px;
-            text-align: left;
-            border-bottom: 1px solid #edf0f5;
-            font-size: 13px;
-        }
-
         th {
             background: #eaf3ff;
             color: #245da9;
+            padding: 14px 12px;
+            text-align: left;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        th:first-child {
+            border-radius: 9px 0 0 9px;
+        }
+
+        th:last-child {
+            border-radius: 0 9px 9px 0;
         }
 
         td {
+            padding: 14px 12px;
+            border-bottom: 1px solid #edf1f7;
             color: #65738a;
+            font-size: 11px;
+            vertical-align: middle;
+        }
+
+        tbody tr:hover {
+            background: #f8fbff;
+        }
+
+        .number-cell {
+            color: #8995a8;
+            font-weight: 600;
         }
 
         .bike-code {
             color: #3979cf;
-            font-weight: bold;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .bike-name {
+            color: #263f63;
+            font-weight: 600;
         }
 
         .badge {
             display: inline-block;
             padding: 6px 10px;
             border-radius: 20px;
-            font-size: 11px;
+            font-size: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .badge-good {
             background: #eaf3ff;
             color: #3979cf;
         }
@@ -285,56 +383,100 @@ foreach ($sepeda as $item) {
             color: #c18424;
         }
 
-        .empty {
-            text-align: center;
-            padding: 30px;
-            color: #8995a8;
+        .badge-neutral {
+            background: #f0f2f5;
+            color: #65738a;
         }
 
-        .back {
-            display: inline-block;
-            margin-top: 20px;
-            color: #3979cf;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
+        .empty {
+            text-align: center;
+            padding: 35px 15px;
+            color: #8995a8;
+            font-size: 12px;
+        }
+
+        .empty-search {
+            display: none;
+            text-align: center;
+            padding: 25px;
+            color: #8995a8;
+            font-size: 12px;
+        }
+
+        .table-note {
+            margin-top: 17px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #f4f8ff;
+            color: #65738a;
+            font-size: 10px;
+            line-height: 1.7;
         }
 
         .footer {
             text-align: center;
             color: #9aa5b5;
-            font-size: 12px;
-            margin-top: 30px;
+            font-size: 10px;
+            margin-top: 28px;
+            padding-bottom: 10px;
+        }
+
+        @media (max-width: 1150px) {
+            .summary {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
         }
 
         @media (max-width: 900px) {
-            .summary {
-                grid-template-columns: 1fr;
+            .main-content {
+                padding: 22px;
             }
         }
 
-        @media (max-width: 800px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-
-            .main {
+        @media (max-width: 700px) {
+            .main-content {
                 margin-left: 0;
-                padding: 20px 15px;
+                padding: 18px 14px;
             }
 
             .topbar {
                 align-items: flex-start;
                 flex-direction: column;
             }
-        }
 
-        @media (max-width: 550px) {
+            .topbar h1 {
+                font-size: 21px;
+            }
+
+            .intro {
+                padding: 22px;
+            }
+
+            .content {
+                padding: 17px;
+            }
+
+            .content-header {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
             .search-box {
                 width: 100%;
-                min-width: 0;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .summary {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-card {
+                padding: 18px;
+            }
+
+            .intro h2 {
+                font-size: 18px;
             }
         }
     </style>
@@ -342,58 +484,69 @@ foreach ($sepeda as $item) {
 
 <body>
 
-<aside class="sidebar">
+<?php require_once __DIR__ . "/../includes/sidebar_karyawan.php"; ?>
 
-    <div class="brand">SaVi<span>Ride</span></div>
-    <div class="role">EMPLOYEE PANEL</div>
+<main class="main-content">
 
-    <div class="menu-title">MENU UTAMA</div>
-
-    <nav class="menu">
-        <a href="index.php">Dashboard</a>
-        <a href="penyewaan.php">Data Penyewaan</a>
-        <a href="sepeda.php" class="active">Data Sepeda</a>
-        <a href="pelanggan.php">Data Pelanggan</a>
-    </nav>
-
-    <div class="menu-title">AKUN</div>
-
-    <nav class="menu">
-        <a href="../logout.php">Keluar</a>
-    </nav>
-
-</aside>
-
-<main class="main">
+    <div class="breadcrumb">
+        <a href="dashboard.php">SaVi Ride</a>
+        <span>/</span>
+        <span>Data Sistem</span>
+        <span>/</span>
+        <span>Data Sepeda</span>
+    </div>
 
     <header class="topbar">
         <h1>Data Sepeda</h1>
-        <div class="employee-label">Pegawai SaVi Ride</div>
+
+        <div class="employee-label">
+            <span class="employee-icon">K</span>
+            <span>Panel Karyawan</span>
+        </div>
     </header>
 
     <section class="intro">
+        <span class="intro-label">INFORMASI ARMADA SAVI RIDE</span>
         <h2>Informasi Armada Sepeda</h2>
         <p>
-            Lihat daftar sepeda SaVi Ride berdasarkan kategori,
-            merek, kondisi, dan status ketersediaannya.
+            Halaman ini menampilkan seluruh armada sepeda SaVi Ride
+            berdasarkan kode, nama, merek, kategori, kondisi, dan
+            status ketersediaannya.
         </p>
     </section>
 
     <section class="summary">
 
         <div class="summary-card">
-            <p>Total Sepeda</p>
-            <h2><?= $totalSepeda ?></h2>
+            <div class="summary-top">
+                <p>Total Sepeda</p>
+                <span class="summary-icon">S</span>
+            </div>
+            <h2><?= number_format($totalSepeda, 0, ",", ".") ?></h2>
         </div>
 
         <div class="summary-card">
-            <p>Sepeda Tersedia</p>
-            <h2><?= $tersedia ?></h2>
+            <div class="summary-top">
+                <p>Sepeda Tersedia</p>
+                <span class="summary-icon">T</span>
+            </div>
+            <h2><?= number_format($tersedia, 0, ",", ".") ?></h2>
         </div>
 
         <div class="summary-card">
-            <p>Perlu Pemeriksaan</p>
-            <h2><?= $perawatan ?></h2>
+            <div class="summary-top">
+                <p>Sedang Disewa</p>
+                <span class="summary-icon">D</span>
+            </div>
+            <h2><?= number_format($disewa, 0, ",", ".") ?></h2>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-top">
+                <p>Perlu Pemeriksaan</p>
+                <span class="summary-icon">!</span>
+            </div>
+            <h2><?= number_format($perawatan, 0, ",", ".") ?></h2>
         </div>
 
     </section>
@@ -401,18 +554,21 @@ foreach ($sepeda as $item) {
     <section class="content">
 
         <div class="content-header">
-            <h2>Daftar Armada Sepeda</h2>
+            <div>
+                <h2>Daftar Armada Sepeda</h2>
+                <p>Informasi seluruh sepeda yang tercatat dalam sistem.</p>
+            </div>
 
             <input
                 type="text"
                 id="searchBike"
                 class="search-box"
                 placeholder="Cari kode, nama, merek, kategori..."
+                autocomplete="off"
             >
         </div>
 
         <div class="table-wrapper">
-
             <table>
                 <thead>
                     <tr>
@@ -431,49 +587,57 @@ foreach ($sepeda as $item) {
                     <?php if ($totalSepeda > 0): ?>
 
                         <?php foreach ($sepeda as $i => $item): ?>
+                            <tr class="bike-row">
 
-                            <tr>
-
-                                <td><?= $i + 1 ?></td>
+                                <td class="number-cell">
+                                    <?= $i + 1 ?>
+                                </td>
 
                                 <td class="bike-code">
-                                    <?= htmlspecialchars($item['kode_sepeda']) ?>
+                                    <?= eSepeda($item["kode_sepeda"]) ?>
+                                </td>
+
+                                <td class="bike-name">
+                                    <?= eSepeda($item["nama_sepeda"]) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($item['nama_sepeda']) ?>
+                                    <?= eSepeda($item["merek"]) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($item['merek']) ?>
+                                    <?= eSepeda($item["nama_kategori"] ?? "-") ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($item['nama_kategori'] ?? '-') ?>
-                                </td>
-
-                                <td>
-                                    <?php if ($item['kondisi'] === 'baik'): ?>
-                                        <span class="badge">Baik</span>
+                                    <?php if ($item["kondisi"] === "baik"): ?>
+                                        <span class="badge badge-good">
+                                            Baik
+                                        </span>
                                     <?php else: ?>
                                         <span class="badge badge-orange">
-                                            <?= htmlspecialchars($item['kondisi']) ?>
+                                            <?= eSepeda(labelSepeda($item["kondisi"])) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
 
                                 <td>
-                                    <?php if ($item['status'] === 'tersedia'): ?>
-                                        <span class="badge">Tersedia</span>
-                                    <?php else: ?>
+                                    <?php if ($item["status"] === "tersedia"): ?>
+                                        <span class="badge badge-good">
+                                            Tersedia
+                                        </span>
+                                    <?php elseif ($item["status"] === "disewa"): ?>
                                         <span class="badge badge-pink">
-                                            <?= htmlspecialchars($item['status']) ?>
+                                            Disewa
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral">
+                                            <?= eSepeda(labelSepeda($item["status"])) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
 
                             </tr>
-
                         <?php endforeach; ?>
 
                     <?php else: ?>
@@ -488,30 +652,50 @@ foreach ($sepeda as $item) {
 
                 </tbody>
             </table>
+        </div>
 
+        <div id="emptySearch" class="empty-search">
+            Sepeda yang dicari tidak ditemukan.
+        </div>
+
+        <div class="table-note">
+            Informasi kondisi dan status sepeda ditampilkan berdasarkan
+            data armada yang tercatat dalam database SaVi Ride.
+            Halaman ini hanya digunakan untuk melihat data operasional.
         </div>
 
     </section>
 
-    <a href="index.php" class="back">← Kembali ke Dashboard</a>
-
     <footer class="footer">
-        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
+        © 2026 SaVi Ride - Padang Rental Bike. Semua hak dilindungi.
     </footer>
 
 </main>
 
 <script>
-    const searchBike = document.getElementById('searchBike');
-    const bikeRows = document.querySelectorAll('#bikeTable tr');
+    const searchInput = document.getElementById("searchBike");
+    const bikeRows = document.querySelectorAll(".bike-row");
+    const emptySearch = document.getElementById("emptySearch");
 
-    searchBike.addEventListener('input', function () {
-        const keyword = this.value.toLowerCase();
+    searchInput.addEventListener("input", function () {
+        const keyword = this.value.toLowerCase().trim();
+        let visibleCount = 0;
 
-        bikeRows.forEach(row => {
+        bikeRows.forEach(function (row) {
             const text = row.textContent.toLowerCase();
-            row.style.display = text.includes(keyword) ? '' : 'none';
+            const cocok = text.includes(keyword);
+
+            row.style.display = cocok ? "" : "none";
+
+            if (cocok) {
+                visibleCount++;
+            }
         });
+
+        emptySearch.style.display =
+            visibleCount === 0 && bikeRows.length > 0
+                ? "block"
+                : "none";
     });
 </script>
 

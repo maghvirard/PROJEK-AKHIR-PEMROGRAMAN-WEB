@@ -1,4 +1,4 @@
-
+﻿
 <?php
 session_start();
 
@@ -19,9 +19,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $idSepeda = filter_input(INPUT_POST, 'id_sepeda', FILTER_VALIDATE_INT);
-$nama = trim($_POST['nama'] ?? '');
-$noHp = trim($_POST['no_hp'] ?? '');
-$email = trim($_POST['email'] ?? '');
+$idUser = (int)($_SESSION["id_user"] ?? 0);
+
+if ($idUser <= 0) {
+    kembaliDenganError("Silakan login sebagai penyewa sebelum melakukan pemesanan.");
+}
+
+$stmtProfil = mysqli_prepare($conn, "SELECT nama, no_hp, email FROM users WHERE id_user = ? AND role = 'penyewa' AND status = 'aktif' LIMIT 1");
+
+if (!$stmtProfil) {
+    kembaliDenganError("Data profil tidak dapat diperiksa.");
+}
+
+mysqli_stmt_bind_param($stmtProfil, "i", $idUser);
+mysqli_stmt_execute($stmtProfil);
+$profil = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtProfil));
+mysqli_stmt_close($stmtProfil);
+
+if (!$profil) {
+    kembaliDenganError("Profil penyewa tidak ditemukan atau akun tidak aktif.");
+}
+
+$nama = trim($profil["nama"] ?? "");
+$noHp = trim($profil["no_hp"] ?? "");
+$email = trim($profil["email"] ?? "");
 $tanggal = trim($_POST['tanggal'] ?? '');
 $jam = trim($_POST['jam'] ?? '');
 $durasi = filter_input(INPUT_POST, 'durasi', FILTER_VALIDATE_INT);
@@ -124,9 +145,6 @@ $totalPembayaran = $totalHarga + $totalDeposit;
 $kodeBooking = 'SVR-' . date('Ymd') . '-' .
     strtoupper(bin2hex(random_bytes(3)));
 
-$idUser = !empty($_SESSION['id_user'])
-    ? (int)$_SESSION['id_user']
-    : null;
 
 mysqli_begin_transaction($conn);
 

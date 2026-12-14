@@ -1,62 +1,96 @@
-
+@'
 <?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: ../admin/penyewa.php");
+    header("Location: penyewa.php");
+    exit;
+}
+
+if (!verifikasiTokenCSRF($_POST["csrf_token"] ?? null)) {
+    header("Location: penyewa.php?status=token_tidak_valid");
     exit;
 }
 
 $id_user = (int) ($_POST["id_user"] ?? 0);
-$status = $_POST["status"] ?? "";
+$status = trim($_POST["status"] ?? "");
+$id_admin = (int) ($_SESSION["id_user"] ?? 0);
 
-if ($id_user <= 0 || !in_array($status, ["aktif", "nonaktif"], true)) {
-    die("Data tidak valid.");
+if (
+    $id_user <= 0 ||
+    $id_admin <= 0 ||
+    !in_array($status, ["aktif", "nonaktif"], true)
+) {
+    header("Location: penyewa.php?status=data_tidak_valid");
+    exit;
 }
 
-// Pastikan akun merupakan penyewa
-$stmt = mysqli_prepare(
-    $conn,
-    "SELECT id_user FROM users WHERE id_user = ? AND role = 'penyewa'"
-);
+try {
+    $conn->begin_transaction();
 
-mysqli_stmt_bind_param($stmt, "i", $id_user);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
+    $stmt = $conn->prepare("
+        SELECT status
+        FROM users
+        WHERE id_user = ?
+          AND role = 'penyewa'
+        FOR UPDATE
+    ");
 
-if (mysqli_num_rows($result) === 0) {
-    die("Data penyewa tidak ditemukan.");
+    $stmt->bind_param("i", $id_user);
+    $stmt->execute();
+
+    $penyewa = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$penyewa) {
+        throw new Exception("Data penyewa tidak ditemukan.");
+    }
+
+    $statusLama = $penyewa["status"];
+
+    if ($statusLama === $status) {
+        $conn->commit();
+        header("Location: penyewa.php?status=tidak_berubah");
+        exit;
+    }
+
+    $update = $conn->prepare("
+        UPDATE users
+        SET status = ?
+        WHERE id_user = ?
+          AND role = 'penyewa'
+    ");
+
+    $update->bind_param("si", $status, $id_user);
+    $update->execute();
+    $update->close();
+
+    $aktivitas = "Mengubah status akun penyewa";
+    $detail = "ID penyewa: $id_user, status sebelumnya: $statusLama, status baru: $status";
+
+    $log = $conn->prepare("
+        INSERT INTO activity_logs (id_user, aktivitas, detail)
+        VALUES (?, ?, ?)
+    ");
+
+    $log->bind_param("iss", $id_admin, $aktivitas, $detail);
+    $log->execute();
+    $log->close();
+
+    $conn->commit();
+
+    header("Location: penyewa.php?status=berhasil");
+    exit;
+
+} catch (Throwable $e) {
+    $conn->rollback();
+    error_log("Gagal mengubah status penyewa: " . $e->getMessage());
+
+    header("Location: penyewa.php?status=gagal");
+    exit;
 }
-
-mysqli_stmt_close($stmt);
-
-// Update status akun
-$stmt = mysqli_prepare(
-    $conn,
-    "UPDATE users SET status = ? WHERE id_user = ? AND role = 'penyewa'"
-);
-
-mysqli_stmt_bind_param($stmt, "si", $status, $id_user);
-mysqli_stmt_execute($stmt);
-
-$id_admin = $_SESSION["id_user"];
-$aktivitas = "Mengubah status akun penyewa";
-$detail = "ID penyewa: $id_user, status: $status";
-
-$log = mysqli_prepare(
-    $conn,
-    "INSERT INTO activity_logs (id_user, aktivitas, detail) VALUES (?, ?, ?)"
-);
-
-mysqli_stmt_bind_param($log, "iss", $id_admin, $aktivitas, $detail);
-mysqli_stmt_execute($log);
-
-mysqli_stmt_close($log);
-mysqli_stmt_close($stmt);
-
-header("Location: ../admin/penyewa.php?status=berhasil");
-exit;
 ?>

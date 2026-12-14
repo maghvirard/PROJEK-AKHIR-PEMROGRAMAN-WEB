@@ -1,5 +1,4 @@
-
-<?php
+﻿<?php
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -10,38 +9,73 @@ require_once "../config/database.php";
 wajibRole("penyewa");
 date_default_timezone_set("Asia/Jakarta");
 
-// ID sepeda dari katalog
-$id_sepeda_dipilih = isset($_GET['id_sepeda'])
-    ? (int) $_GET['id_sepeda']
-    : 0;
+// Ambil ID sepeda dari keranjang session.
+$keranjang = $_SESSION["keranjang_sepeda"] ?? [];
 
-// 1. Mengambil data sepeda tersedia
-$query = "
-    SELECT
-        b.id_sepeda,
-        b.nama_sepeda,
-        b.kode_sepeda,
-        bc.nama_kategori,
-        cr.harga_per_jam,
-        cr.jumlah_deposit
-    FROM bikes b
-    INNER JOIN bike_categories bc
-        ON b.id_kategori = bc.id_kategori
-    INNER JOIN category_rates cr
-        ON bc.id_kategori = cr.id_kategori
-    WHERE b.status = 'tersedia'
-      AND b.kondisi = 'baik'
-      AND cr.status = 'aktif'
-    ORDER BY b.nama_sepeda ASC
-";
-
-$result = mysqli_query($conn, $query);
-
-if (!$result) {
-    die("Gagal mengambil data sepeda: " . mysqli_error($conn));
+if (!is_array($keranjang)) {
+    $keranjang = [];
 }
 
-// 2. Mengambil jam operasional
+$ids = array_values(array_unique(array_filter(
+    array_map("intval", $keranjang),
+    function ($id) {
+        return $id > 0;
+    }
+)));
+
+$daftar_sepeda = [];
+$total_tarif_per_jam = 0;
+$total_deposit = 0;
+$keranjang_valid = false;
+
+// Ambil ulang seluruh informasi sepeda dan tarif dari database.
+if (!empty($ids)) {
+    $placeholder = implode(",", array_fill(0, count($ids), "?"));
+
+    $query_sepeda = "
+        SELECT
+            b.id_sepeda,
+            b.nama_sepeda,
+            b.kode_sepeda,
+            bc.nama_kategori,
+            cr.harga_per_jam,
+            cr.jumlah_deposit
+        FROM bikes b
+        INNER JOIN bike_categories bc
+            ON b.id_kategori = bc.id_kategori
+        INNER JOIN category_rates cr
+            ON b.id_kategori = cr.id_kategori
+           AND cr.status = 'aktif'
+        WHERE b.id_sepeda IN ($placeholder)
+          AND b.status = 'tersedia'
+          AND b.kondisi = 'baik'
+        ORDER BY b.id_sepeda ASC
+    ";
+
+    $stmt_sepeda = mysqli_prepare($conn, $query_sepeda);
+
+    if (!$stmt_sepeda) {
+        die("Gagal menyiapkan data sepeda.");
+    }
+
+    $types = str_repeat("i", count($ids));
+    mysqli_stmt_bind_param($stmt_sepeda, $types, ...$ids);
+    mysqli_stmt_execute($stmt_sepeda);
+
+    $result_sepeda = mysqli_stmt_get_result($stmt_sepeda);
+
+    while ($row = mysqli_fetch_assoc($result_sepeda)) {
+        $daftar_sepeda[] = $row;
+        $total_tarif_per_jam += (float)$row["harga_per_jam"];
+        $total_deposit += (float)$row["jumlah_deposit"];
+    }
+
+    mysqli_stmt_close($stmt_sepeda);
+
+    $keranjang_valid = count($daftar_sepeda) === count($ids);
+}
+
+// Jam operasional.
 $jadwal = [];
 
 $query_jadwal = "
@@ -52,21 +86,20 @@ $query_jadwal = "
 $result_jadwal = mysqli_query($conn, $query_jadwal);
 
 if (!$result_jadwal) {
-    die("Gagal mengambil jam operasional: " . mysqli_error($conn));
+    die("Gagal mengambil jam operasional.");
 }
 
 while ($row = mysqli_fetch_assoc($result_jadwal)) {
-    // Pastikan semua nama hari menjadi huruf kecil
-    $nama_hari = strtolower(trim($row['hari']));
+    $nama_hari = strtolower(trim($row["hari"]));
 
     $jadwal[$nama_hari] = [
-        'jam_buka' => substr($row['jam_buka'], 0, 5),
-        'jam_tutup' => substr($row['jam_tutup'], 0, 5),
-        'status_buka' => (int) $row['status_buka']
+        "jam_buka" => substr($row["jam_buka"], 0, 5),
+        "jam_tutup" => substr($row["jam_tutup"], 0, 5),
+        "status_buka" => (int)$row["status_buka"]
     ];
 }
 
-// 3. Mengambil hari libur
+// Hari libur.
 $tanggal_libur = [];
 
 $query_libur = "
@@ -78,14 +111,14 @@ $query_libur = "
 $result_libur = mysqli_query($conn, $query_libur);
 
 if (!$result_libur) {
-    die("Gagal mengambil data hari libur: " . mysqli_error($conn));
+    die("Gagal mengambil data hari libur.");
 }
 
 while ($row = mysqli_fetch_assoc($result_libur)) {
-    $tanggal_libur[$row['tanggal']] = $row['alasan'];
+    $tanggal_libur[$row["tanggal"]] = $row["alasan"];
 }
 
-// 4. Mengambil pengaturan rental
+// Pengaturan rental.
 $pengaturan = [];
 
 $query_pengaturan = "
@@ -96,24 +129,20 @@ $query_pengaturan = "
 $result_pengaturan = mysqli_query($conn, $query_pengaturan);
 
 if (!$result_pengaturan) {
-    die("Gagal mengambil pengaturan rental: " . mysqli_error($conn));
+    die("Gagal mengambil pengaturan rental.");
 }
 
 while ($row = mysqli_fetch_assoc($result_pengaturan)) {
-    $pengaturan[$row['nama_setting']] = $row['nilai_setting'];
+    $pengaturan[$row["nama_setting"]] = $row["nilai_setting"];
 }
 
-$maksimal_hari = (int) ($pengaturan['maksimal_pemesanan_awal'] ?? 7);
-$maksimal_durasi = (int) ($pengaturan['maksimal_durasi_sewa'] ?? 15);
+$maksimal_hari = (int)($pengaturan["maksimal_pemesanan_awal"] ?? 7);
+$maksimal_durasi = (int)($pengaturan["maksimal_durasi_sewa"] ?? 15);
 
-$hari_ini = date('Y-m-d');
+$hari_ini = date("Y-m-d");
+$tanggal_maksimal = date("Y-m-d", strtotime("+$maksimal_hari days"));
 
-$tanggal_maksimal = date(
-    'Y-m-d',
-    strtotime("+$maksimal_hari days")
-);
-
-// 5. Mengambil syarat dan ketentuan aktif
+// Syarat dan ketentuan aktif.
 $query_terms = "
     SELECT id_terms, versi, isi_ketentuan
     FROM terms_versions
@@ -125,23 +154,21 @@ $query_terms = "
 $result_terms = mysqli_query($conn, $query_terms);
 
 if (!$result_terms) {
-    die("Gagal mengambil syarat dan ketentuan: " . mysqli_error($conn));
+    die("Gagal mengambil syarat dan ketentuan.");
 }
 
 $terms = mysqli_fetch_assoc($result_terms);
 
 function rupiah($angka) {
-    return "Rp" . number_format((float) $angka, 0, ",", ".");
+    return "Rp" . number_format((float)$angka, 0, ",", ".");
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Form Pemesanan - SaVi Ride</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -315,8 +342,7 @@ function rupiah($angka) {
             font-weight: 750;
         }
 
-        input,
-        select {
+        input, select {
             display: block;
             width: 100%;
             min-height: 46px;
@@ -331,8 +357,7 @@ function rupiah($angka) {
             transition: .2s;
         }
 
-        input:focus,
-        select:focus {
+        input:focus, select:focus {
             border-color: #79a9e2;
             background: #fff;
             box-shadow: 0 0 0 3px rgba(67,132,209,.12);
@@ -340,6 +365,31 @@ function rupiah($angka) {
 
         input::placeholder {
             color: #a5afbd;
+        }
+
+        .bike-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .bike-item {
+            padding: 13px 15px;
+            border: 1px solid #e5edf7;
+            border-radius: 12px;
+            background: linear-gradient(110deg, #f5f9ff, #fff8fb);
+        }
+
+        .bike-name {
+            color: #315f91;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .bike-detail {
+            margin-top: 4px;
+            color: #7b8798;
+            font-size: 11px;
+            line-height: 1.7;
         }
 
         .info {
@@ -487,6 +537,11 @@ function rupiah($angka) {
             text-align: center;
         }
 
+        .empty a {
+            color: #2868b5;
+            font-weight: 700;
+        }
+
         .footer-note {
             margin-top: 22px;
             color: #8793a3;
@@ -545,7 +600,6 @@ function rupiah($angka) {
 </head>
 
 <body>
-
 <div class="page-wrap">
 
     <header class="topbar">
@@ -561,255 +615,245 @@ function rupiah($angka) {
 
     <section class="intro">
         <p class="eyebrow">SaVi Ride · Padang Bike Rental</p>
-
         <h1>Form Pemesanan Sepeda</h1>
-
         <p>
-            Pilih sepeda dan atur jadwal perjalananmu.
-            Pastikan data pemesanan sudah benar sebelum melanjutkan.
+            Atur jadwal penyewaan untuk sepeda yang sudah kamu pilih.
+            Pastikan seluruh data pemesanan benar sebelum melanjutkan.
         </p>
     </section>
 
-    <?php if (mysqli_num_rows($result) > 0): ?>
+    <?php if (empty($ids)): ?>
 
-        <?php if ($terms): ?>
+        <div class="empty">
+            Keranjang kamu masih kosong.
+            <br>
+            Silakan pilih sepeda terlebih dahulu melalui
+            <a href="daftar_sepeda.php">katalog sepeda</a>.
+        </div>
 
-            <form
-                action="../actions/proses_booking.php"
-                method="POST"
-                id="formPemesanan"
-            >
+    <?php elseif (!$keranjang_valid): ?>
 
-                <div class="booking-card">
+        <div class="empty">
+            Ada sepeda dalam keranjang yang sudah tidak tersedia atau tarifnya
+            tidak aktif. Silakan periksa kembali
+            <a href="keranjang.php">keranjang kamu</a>.
+        </div>
 
-                    <main class="form-main">
+    <?php elseif (!$terms): ?>
 
-                        <h2 class="section-heading">
-                            Detail Pemesanan
-                            <small>
-                                Lengkapi pilihan sepeda dan jadwal penyewaan.
-                            </small>
-                        </h2>
-
-                        <div class="field-grid">
-
-                            <div class="field full">
-                                <label class="field-label" for="id_sepeda">
-                                    Pilih Sepeda
-                                </label>
-
-                                <select name="id_sepeda" id="id_sepeda" required>
-                                    <option value="">
-                                        -- Pilih sepeda yang tersedia --
-                                    </option>
-
-                                    <?php while ($sepeda = mysqli_fetch_assoc($result)): ?>
-                                        <option
-                                            value="<?php echo (int) $sepeda['id_sepeda']; ?>"
-                                            data-kategori="<?php echo htmlspecialchars($sepeda['nama_kategori'], ENT_QUOTES, 'UTF-8'); ?>"
-                                            data-harga="<?php echo (float) $sepeda['harga_per_jam']; ?>"
-                                            data-deposit="<?php echo (float) $sepeda['jumlah_deposit']; ?>"
-                                            <?php echo ($id_sepeda_dipilih === (int) $sepeda['id_sepeda']) ? 'selected' : ''; ?>
-                                        >
-                                            <?php
-                                            echo htmlspecialchars($sepeda['nama_sepeda']);
-                                            echo " - " . htmlspecialchars($sepeda['nama_kategori']);
-                                            echo " (" . rupiah($sepeda['harga_per_jam']) . "/jam)";
-                                            ?>
-                                        </option>
-                                    <?php endwhile; ?>
-                                </select>
-                            </div>
-
-                            <div class="field">
-                                <label class="field-label" for="jenis_pengambilan">
-                                    Jenis Pengambilan
-                                </label>
-
-                                <select
-                                    name="jenis_pengambilan"
-                                    id="jenis_pengambilan"
-                                    required
-                                >
-                                    <option value="">-- Pilih jenis --</option>
-                                    <option value="sekarang">Ambil Sekarang</option>
-                                    <option value="nanti">Ambil Nanti</option>
-                                </select>
-                            </div>
-
-                            <div class="field">
-                                <label class="field-label" for="tanggal_pengambilan">
-                                    Tanggal Pengambilan
-                                </label>
-
-                                <input
-                                    type="date"
-                                    name="tanggal_pengambilan"
-                                    id="tanggal_pengambilan"
-                                    min="<?php echo htmlspecialchars($hari_ini); ?>"
-                                    max="<?php echo htmlspecialchars($tanggal_maksimal); ?>"
-                                    required
-                                >
-                            </div>
-
-                            <div class="field">
-                                <label class="field-label" for="jam_pengambilan">
-                                    Jam Pengambilan
-                                </label>
-
-                                <input
-                                    type="time"
-                                    name="jam_pengambilan"
-                                    id="jam_pengambilan"
-                                    required
-                                >
-                            </div>
-
-                            <div class="field">
-                                <label class="field-label" for="durasi_jam">
-                                    Durasi Sewa (Jam)
-                                </label>
-
-                                <input
-                                    type="number"
-                                    name="durasi_jam"
-                                    id="durasi_jam"
-                                    min="1"
-                                    max="<?php echo $maksimal_durasi; ?>"
-                                    placeholder="Contoh: 3"
-                                    required
-                                >
-                            </div>
-
-                        </div>
-
-                        <div class="info" id="infoJadwal" aria-live="polite">
-                            Pilih tanggal pengambilan untuk melihat jam operasional.
-                        </div>
-
-                        <section class="terms-box">
-                            <h3>Syarat dan Ketentuan SaVi Ride</h3>
-
-                            <p class="terms-version">
-                                Versi:
-                                <?php echo htmlspecialchars($terms['versi']); ?>
-                            </p>
-
-                            <div class="terms-content"><?php
-                                echo htmlspecialchars($terms['isi_ketentuan']);
-                            ?></div>
-
-                            <label class="checkbox-terms">
-                                <input
-                                    type="checkbox"
-                                    name="persetujuan_terms"
-                                    value="1"
-                                    required
-                                >
-
-                                <span>
-                                    Saya telah membaca dan menyetujui seluruh
-                                    syarat dan ketentuan SaVi Ride.
-                                </span>
-                            </label>
-
-                            <input
-                                type="hidden"
-                                name="id_terms"
-                                value="<?php echo (int) $terms['id_terms']; ?>"
-                            >
-                        </section>
-
-                        <button type="submit" class="submit-btn">
-                            Lanjutkan Pemesanan
-                        </button>
-
-                    </main>
-
-                    <aside class="side-panel">
-
-                        <h2>Ringkasan Sewa</h2>
-
-                        <p>
-                            Informasi sepeda dan perkiraan biaya akan
-                            ditampilkan setelah kamu memilih sepeda dan durasi.
-                        </p>
-
-                        <div class="summary-item">
-                            <span>Sepeda</span>
-                            <strong id="ringkasanSepeda">Belum dipilih</strong>
-                        </div>
-
-                        <div class="summary-item">
-                            <span>Kategori</span>
-                            <strong id="ringkasanKategori">-</strong>
-                        </div>
-
-                        <div class="summary-item">
-                            <span>Harga per jam</span>
-                            <strong id="ringkasanHarga">-</strong>
-                        </div>
-
-                        <div class="summary-item">
-                            <span>Durasi</span>
-                            <strong id="ringkasanDurasi">-</strong>
-                        </div>
-
-                        <div class="summary-item">
-                            <span>Perkiraan sewa</span>
-                            <strong id="ringkasanTotal">-</strong>
-                        </div>
-
-                        <div class="summary-item">
-                            <span>Deposit</span>
-                            <strong id="ringkasanDeposit">-</strong>
-                        </div>
-
-                        <div class="summary-note">
-                            Rincian ini merupakan estimasi tampilan.
-                            Perhitungan dan ketentuan pembayaran akhir
-                            tetap diproses oleh sistem pemesanan.
-                        </div>
-
-                    </aside>
-
-                </div>
-
-            </form>
-
-        <?php else: ?>
-
-            <div class="empty">
-                Syarat dan ketentuan belum tersedia atau belum diaktifkan.
-                Silakan hubungi admin.
-            </div>
-
-        <?php endif; ?>
+        <div class="empty">
+            Syarat dan ketentuan belum tersedia atau belum diaktifkan.
+            Silakan hubungi admin.
+        </div>
 
     <?php else: ?>
 
-        <div class="empty">
-            Maaf, belum ada sepeda yang tersedia untuk disewa.
-        </div>
+        <form
+            action="../actions/proses_booking.php"
+            method="POST"
+            id="formPemesanan"
+        >
+            <div class="booking-card">
+
+                <main class="form-main">
+
+                    <h2 class="section-heading">
+                        Sepeda dalam Keranjang
+                        <small>
+                            Semua sepeda berikut akan masuk dalam satu pemesanan.
+                        </small>
+                    </h2>
+
+                    <div class="bike-list">
+                        <?php foreach ($daftar_sepeda as $sepeda): ?>
+                            <div class="bike-item">
+                                <div class="bike-name">
+                                    <?= htmlspecialchars($sepeda["nama_sepeda"], ENT_QUOTES, "UTF-8"); ?>
+                                </div>
+                                <div class="bike-detail">
+                                    Kode: <?= htmlspecialchars($sepeda["kode_sepeda"], ENT_QUOTES, "UTF-8"); ?>
+                                    <br>
+                                    Kategori: <?= htmlspecialchars($sepeda["nama_kategori"], ENT_QUOTES, "UTF-8"); ?>
+                                    <br>
+                                    Tarif: <?= rupiah($sepeda["harga_per_jam"]); ?>/jam
+                                    · Deposit: <?= rupiah($sepeda["jumlah_deposit"]); ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <h2 class="section-heading" style="margin-top:25px;">
+                        Jadwal Penyewaan
+                        <small>
+                            Durasi dan jadwal yang dipilih berlaku untuk seluruh sepeda.
+                        </small>
+                    </h2>
+
+                    <div class="field-grid">
+
+                        <div class="field">
+                            <label class="field-label" for="jenis_pengambilan">
+                                Jenis Pengambilan
+                            </label>
+                            <select
+                                name="jenis_pengambilan"
+                                id="jenis_pengambilan"
+                                required
+                            >
+                                <option value="">-- Pilih jenis --</option>
+                                <option value="sekarang">Ambil Sekarang</option>
+                                <option value="nanti">Ambil Nanti</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="tanggal_pengambilan">
+                                Tanggal Pengambilan
+                            </label>
+                            <input
+                                type="date"
+                                name="tanggal_pengambilan"
+                                id="tanggal_pengambilan"
+                                min="<?= htmlspecialchars($hari_ini); ?>"
+                                max="<?= htmlspecialchars($tanggal_maksimal); ?>"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="jam_pengambilan">
+                                Jam Pengambilan
+                            </label>
+                            <input
+                                type="time"
+                                name="jam_pengambilan"
+                                id="jam_pengambilan"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="durasi_jam">
+                                Durasi Sewa (Jam)
+                            </label>
+                            <input
+                                type="number"
+                                name="durasi_jam"
+                                id="durasi_jam"
+                                min="1"
+                                max="<?= $maksimal_durasi; ?>"
+                                placeholder="Contoh: 3"
+                                required
+                            >
+                        </div>
+
+                    </div>
+
+                    <div class="info" id="infoJadwal" aria-live="polite">
+                        Pilih tanggal pengambilan untuk melihat jam operasional.
+                    </div>
+
+                    <section class="terms-box">
+                        <h3>Syarat dan Ketentuan SaVi Ride</h3>
+
+                        <p class="terms-version">
+                            Versi:
+                            <?= htmlspecialchars($terms["versi"], ENT_QUOTES, "UTF-8"); ?>
+                        </p>
+
+                        <div class="terms-content"><?=
+                            htmlspecialchars($terms["isi_ketentuan"], ENT_QUOTES, "UTF-8");
+                        ?></div>
+
+                        <label class="checkbox-terms">
+                            <input
+                                type="checkbox"
+                                name="persetujuan_terms"
+                                value="1"
+                                required
+                            >
+                            <span>
+                                Saya telah membaca dan menyetujui seluruh
+                                syarat dan ketentuan SaVi Ride.
+                            </span>
+                        </label>
+
+                        <input
+                            type="hidden"
+                            name="id_terms"
+                            value="<?= (int)$terms["id_terms"]; ?>"
+                        >
+                    </section>
+
+                    <button type="submit" class="submit-btn">
+                        Lanjutkan Pemesanan
+                    </button>
+
+                </main>
+
+                <aside class="side-panel">
+                    <h2>Ringkasan Sewa</h2>
+                    <p>
+                        Total biaya dihitung berdasarkan seluruh sepeda
+                        dalam keranjang dan durasi penyewaan.
+                    </p>
+
+                    <div class="summary-item">
+                        <span>Jumlah sepeda</span>
+                        <strong><?= count($daftar_sepeda); ?> sepeda</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Total tarif per jam</span>
+                        <strong><?= rupiah($total_tarif_per_jam); ?></strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Durasi</span>
+                        <strong id="ringkasanDurasi">-</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Perkiraan total sewa</span>
+                        <strong id="ringkasanTotal">-</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Total deposit</span>
+                        <strong><?= rupiah($total_deposit); ?></strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Jumlah perkiraan</span>
+                        <strong id="ringkasanKeseluruhan">-</strong>
+                    </div>
+
+                    <div class="summary-note">
+                        Perhitungan ini merupakan estimasi tampilan.
+                        Sistem akan memeriksa ulang ketersediaan sepeda,
+                        tarif, dan deposit saat pemesanan diproses.
+                    </div>
+                </aside>
+
+            </div>
+        </form>
 
     <?php endif; ?>
 
     <p class="footer-note">
-        © 2026 SaVi Ride · Padang Bike Rental
+        &copy; 2026 SaVi Ride · Padang Bike Rental
     </p>
 
 </div>
 
 <script>
-// Data dari database
-const jadwal = <?php echo json_encode($jadwal); ?>;
-const tanggalLibur = <?php echo json_encode($tanggal_libur); ?>;
+const jadwal = <?= json_encode($jadwal); ?>;
+const tanggalLibur = <?= json_encode($tanggal_libur); ?>;
 
 const tanggalInput = document.getElementById("tanggal_pengambilan");
 const jamInput = document.getElementById("jam_pengambilan");
 const jenisInput = document.getElementById("jenis_pengambilan");
 const durasiInput = document.getElementById("durasi_jam");
-const sepedaInput = document.getElementById("id_sepeda");
 const infoJadwal = document.getElementById("infoJadwal");
 const form = document.getElementById("formPemesanan");
 
@@ -818,44 +862,37 @@ const namaHari = [
     "Kamis", "Jumat", "Sabtu"
 ];
 
-const hariIni = "<?php echo $hari_ini; ?>";
-const maksimalDurasi = <?php echo $maksimal_durasi; ?>;
+const hariIni = "<?= $hari_ini; ?>";
+const maksimalDurasi = <?= $maksimal_durasi; ?>;
+const totalTarifPerJam = <?= json_encode($total_tarif_per_jam); ?>;
+const totalDeposit = <?= json_encode($total_deposit); ?>;
 
 function formatRupiah(angka) {
     return "Rp" + Number(angka).toLocaleString("id-ID");
 }
 
-// Memperbarui ringkasan harga
 function perbaruiRingkasan() {
-    if (!sepedaInput) return;
+    if (!durasiInput) return;
 
-    const option = sepedaInput.options[sepedaInput.selectedIndex];
-    const dipilih = option && option.value !== "";
-
-    const harga = dipilih ? Number(option.dataset.harga || 0) : 0;
-    const deposit = dipilih ? Number(option.dataset.deposit || 0) : 0;
     const durasi = Number(durasiInput.value || 0);
+    const validDurasi = Number.isInteger(durasi) && durasi > 0;
 
-    document.getElementById("ringkasanSepeda").textContent =
-        dipilih ? option.text.split(" - ")[0] : "Belum dipilih";
-
-    document.getElementById("ringkasanKategori").textContent =
-        dipilih ? option.dataset.kategori : "-";
-
-    document.getElementById("ringkasanHarga").textContent =
-        dipilih ? formatRupiah(harga) + "/jam" : "-";
+    const totalSewa = validDurasi
+        ? totalTarifPerJam * durasi
+        : 0;
 
     document.getElementById("ringkasanDurasi").textContent =
-        durasi > 0 ? durasi + " jam" : "-";
+        validDurasi ? durasi + " jam" : "-";
 
     document.getElementById("ringkasanTotal").textContent =
-        dipilih && durasi > 0 ? formatRupiah(harga * durasi) : "-";
+        validDurasi ? formatRupiah(totalSewa) : "-";
 
-    document.getElementById("ringkasanDeposit").textContent =
-        dipilih ? formatRupiah(deposit) : "-";
+    document.getElementById("ringkasanKeseluruhan").textContent =
+        validDurasi
+            ? formatRupiah(totalSewa + totalDeposit)
+            : "-";
 }
 
-// Memeriksa jadwal operasional
 function perbaruiJadwal() {
     if (!tanggalInput || !jamInput || !jenisInput) return;
 
@@ -885,13 +922,8 @@ function perbaruiJadwal() {
 
     const tanggalObj = new Date(tanggal + "T00:00:00");
     const indeksHari = tanggalObj.getDay();
-
-    // Nama hari untuk pencarian selalu huruf kecil
     const hari = namaHari[indeksHari].toLowerCase();
-
-    // Nama hari untuk tampilan tetap menggunakan huruf kapital
     const namaHariTampil = namaHari[indeksHari];
-
     const dataJadwal = jadwal[hari];
 
     if (!dataJadwal || Number(dataJadwal.status_buka) !== 1) {
@@ -927,16 +959,10 @@ function perbaruiJadwal() {
         ".";
 }
 
-// Event ringkasan
-if (sepedaInput) {
-    sepedaInput.addEventListener("change", perbaruiRingkasan);
-}
-
 if (durasiInput) {
     durasiInput.addEventListener("input", perbaruiRingkasan);
 }
 
-// Event jadwal
 if (tanggalInput) {
     tanggalInput.addEventListener("change", perbaruiJadwal);
 }
@@ -945,19 +971,16 @@ if (jenisInput) {
     jenisInput.addEventListener("change", perbaruiJadwal);
 }
 
-// Ringkasan awal
 perbaruiRingkasan();
 
-// Validasi sebelum pemesanan dikirim
 if (form) {
     form.addEventListener("submit", function(event) {
-
         const tanggal = tanggalInput.value;
         const jenis = jenisInput.value;
         const jam = jamInput.value;
         const durasi = Number(durasiInput.value);
 
-        if (!tanggal || !jam || !jenis || !sepedaInput.value) {
+        if (!tanggal || !jam || !jenis) {
             event.preventDefault();
             alert("Silakan lengkapi semua data pemesanan.");
             return;
@@ -977,8 +1000,6 @@ if (form) {
 
         const tanggalObj = new Date(tanggal + "T00:00:00");
         const indeksHari = tanggalObj.getDay();
-
-        // Samakan format nama hari dengan array PHP
         const hari = namaHari[indeksHari].toLowerCase();
         const dataJadwal = jadwal[hari];
 
@@ -1010,7 +1031,6 @@ if (form) {
         }
 
         const [jamAngka, menitAngka] = jam.split(":").map(Number);
-
         const totalMenit =
             jamAngka * 60 + menitAngka + durasi * 60;
 
@@ -1030,7 +1050,6 @@ if (form) {
 </html>
 
 <?php
-mysqli_free_result($result);
 mysqli_free_result($result_jadwal);
 mysqli_free_result($result_libur);
 mysqli_free_result($result_pengaturan);

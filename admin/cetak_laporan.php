@@ -1,4 +1,4 @@
-
+﻿
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
@@ -171,11 +171,11 @@ $query = "
 ";
 
 if ($tanggal_awal !== "") {
-    $query .= " AND DATE(b.tanggal_pesan) >= ?";
+    $query .= " AND DATE(COALESCE(p.tanggal_bayar, b.tanggal_pesan)) >= ?";
 }
 
 if ($tanggal_akhir !== "") {
-    $query .= " AND DATE(b.tanggal_pesan) <= ?";
+    $query .= " AND DATE(COALESCE(p.tanggal_bayar, b.tanggal_pesan)) <= ?";
 }
 
 $query .= " ORDER BY b.tanggal_pesan DESC";
@@ -404,3 +404,4 @@ function rupiah($angka) {
 <?php
 mysqli_stmt_close($stmt);
 ?>
+

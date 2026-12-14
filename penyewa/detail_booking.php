@@ -1,12 +1,11 @@
-
-<?php
+﻿<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 
 wajibRole("penyewa");
 date_default_timezone_set("Asia/Jakarta");
 
-$id_user = $_SESSION["id_user"];
+$id_user = (int) $_SESSION["id_user"];
 $id_booking = isset($_GET["id"]) ? (int) $_GET["id"] : 0;
 
 if ($id_booking <= 0) {
@@ -44,16 +43,46 @@ mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
 if (mysqli_num_rows($result) === 0) {
+    mysqli_stmt_close($stmt);
     die("Data booking tidak ditemukan.");
 }
 
 $booking = mysqli_fetch_assoc($result);
+mysqli_stmt_close($stmt);
 
-function rupiah($angka) {
+// Periksa pembayaran yang sudah berhasil.
+$queryPembayaran = "
+    SELECT COUNT(*) AS jumlah
+    FROM payments
+    WHERE id_booking = ?
+      AND status = 'berhasil'
+";
+
+$stmtPembayaran = mysqli_prepare($conn, $queryPembayaran);
+mysqli_stmt_bind_param($stmtPembayaran, "i", $id_booking);
+mysqli_stmt_execute($stmtPembayaran);
+
+$dataPembayaran = mysqli_stmt_get_result($stmtPembayaran)->fetch_assoc();
+mysqli_stmt_close($stmtPembayaran);
+
+$pembayaranBerhasil = (int)($dataPembayaran["jumlah"] ?? 0) > 0;
+
+// Tiket hanya boleh diterbitkan jika pembayaran berhasil
+// dan booking tidak dibatalkan.
+$tiketTersedia = $pembayaranBerhasil
+    && $booking["status"] !== "dibatalkan";
+
+function rupiah($angka)
+{
     return "Rp " . number_format((float)$angka, 0, ",", ".");
 }
 
-function tanggalIndonesia($tanggal) {
+function tanggalIndonesia($tanggal)
+{
+    if (empty($tanggal)) {
+        return "-";
+    }
+
     return date("d-m-Y H:i", strtotime($tanggal));
 }
 
@@ -68,6 +97,7 @@ $statusLabel = [
 
 $status = $booking["status"];
 $labelStatus = $statusLabel[$status] ?? ucfirst(str_replace("_", " ", $status));
+
 $totalBayar = (float)$booking["total_harga"] + (float)$booking["total_deposit"];
 $kodeBooking = $booking["kode_booking"];
 ?>
@@ -326,6 +356,24 @@ $kodeBooking = $booking["kode_booking"];
             line-height: 1.8;
         }
 
+        .locked-panel {
+            width: 100%;
+            background: #fff;
+            border: 1px dashed #e5c5d3;
+            border-radius: 14px;
+            padding: 22px 15px;
+            color: #a34d77;
+        }
+
+        .locked-panel h3 {
+            color: #bd6f91;
+            margin-bottom: 9px;
+        }
+
+        .locked-panel p {
+            margin: 0;
+        }
+
         .actions {
             display: flex;
             justify-content: center;
@@ -502,35 +550,60 @@ $kodeBooking = $booking["kode_booking"];
                     <strong><?= rupiah($totalBayar) ?></strong>
                 </div>
 
-                <div class="payment-deadline">
-                    <strong>Batas Pembayaran</strong><br>
-                    <?= tanggalIndonesia($booking["batas_pembayaran"]) ?>
-                    <br>
-                    Silakan selesaikan pembayaran sebelum batas waktu tersebut.
-                </div>
+                <?php if (!$pembayaranBerhasil && $status !== "dibatalkan"): ?>
+                    <div class="payment-deadline">
+                        <strong>Batas Pembayaran</strong><br>
+                        <?= tanggalIndonesia($booking["batas_pembayaran"]) ?>
+                        <br>
+                        Selesaikan pembayaran dan tunggu verifikasi admin
+                        untuk mendapatkan E-Ticket.
+                    </div>
+                <?php endif; ?>
 
             </div>
 
             <div class="qr-panel">
 
-                <h3>E-Ticket SaVi Ride</h3>
+                <?php if ($tiketTersedia): ?>
 
-                <p>
-                    Simpan tiket ini dan tunjukkan kode QR
-                    kepada petugas saat diperlukan.
-                </p>
+                    <h3>E-Ticket SaVi Ride</h3>
 
-                <div id="qrcode"></div>
+                    <p>
+                        Pembayaran telah berhasil diverifikasi.
+                        Tunjukkan QR Code ini kepada petugas.
+                    </p>
 
-                <div class="qr-code-text">
-                    <?= htmlspecialchars($kodeBooking) ?>
-                </div>
+                    <div id="qrcode"></div>
 
-                <svg id="barcode"></svg>
+                    <div class="qr-code-text">
+                        <?= htmlspecialchars($kodeBooking) ?>
+                    </div>
 
-                <p style="margin-top: 10px;">
-                    Kode pemesanan digunakan sebagai identitas booking.
-                </p>
+                    <svg id="barcode"></svg>
+
+                    <p style="margin-top: 10px;">
+                        Gunakan kode ini sebagai identitas booking.
+                    </p>
+
+                <?php else: ?>
+
+                    <div class="locked-panel">
+                        <h3>E-Ticket Belum Tersedia</h3>
+
+                        <?php if ($status === "dibatalkan"): ?>
+                            <p>
+                                Booking ini telah dibatalkan.
+                                E-Ticket tidak berlaku.
+                            </p>
+                        <?php elseif ($pembayaranBerhasil === false): ?>
+                            <p>
+                                E-Ticket akan tersedia setelah pembayaran
+                                berhasil diverifikasi oleh admin.
+                            </p>
+                        <?php endif; ?>
+                    </div>
+
+                <?php endif; ?>
 
             </div>
 
@@ -539,7 +612,12 @@ $kodeBooking = $booking["kode_booking"];
         <div class="ticket-footer">
             <strong>SaVi Ride - Padang Bike Rental</strong><br>
             Terima kasih telah menggunakan layanan kami.<br>
-            Simpan kode pemesanan ini sebagai bukti booking.
+
+            <?php if ($tiketTersedia): ?>
+                Simpan E-Ticket ini dan tunjukkan kepada karyawan.
+            <?php else: ?>
+                Selesaikan pembayaran untuk mendapatkan E-Ticket.
+            <?php endif; ?>
         </div>
 
     </div>
@@ -549,13 +627,22 @@ $kodeBooking = $booking["kode_booking"];
             Kembali ke Dashboard
         </a>
 
-        <button onclick="window.print()" class="btn btn-primary">
-            Cetak E-Ticket
-        </button>
+        <?php if (!$pembayaranBerhasil && $status !== "dibatalkan"): ?>
+            <a href="pembayaran.php?id_booking=<?= $id_booking ?>" class="btn btn-primary">
+                Bayar Sekarang
+            </a>
+        <?php endif; ?>
+
+        <?php if ($tiketTersedia): ?>
+            <button onclick="window.print()" class="btn btn-primary">
+                Cetak E-Ticket
+            </button>
+        <?php endif; ?>
     </div>
 
 </div>
 
+<?php if ($tiketTersedia): ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 
@@ -571,9 +658,6 @@ if (typeof QRCode !== "undefined") {
         colorLight: "#ffffff",
         correctLevel: QRCode.CorrectLevel.H
     });
-} else {
-    document.getElementById("qrcode").innerHTML =
-        "<strong>" + kodeBooking + "</strong>";
 }
 
 if (typeof JsBarcode !== "undefined") {
@@ -587,6 +671,8 @@ if (typeof JsBarcode !== "undefined") {
     });
 }
 </script>
+<?php endif; ?>
 
 </body>
 </html>
+

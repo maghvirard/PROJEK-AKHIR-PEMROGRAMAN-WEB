@@ -1,5 +1,4 @@
-
-<?php
+﻿<?php
 $halamanAktif = basename($_SERVER["PHP_SELF"]);
 
 $kelompokMenu = [
@@ -42,60 +41,86 @@ function menuAktif($halaman, $daftar)
     position: fixed;
     left: 0;
     top: 0;
-    background: #dcecff;
+    background: linear-gradient(180deg, #245da9 0%, #3979cf 100%);
     padding: 28px 18px;
     overflow-y: auto;
+    overflow-x: hidden;
     z-index: 100;
+    box-shadow: 5px 0 20px rgba(36, 93, 169, .10);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.35) transparent;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,.35);
+    border-radius: 10px;
 }
 
 .brand {
     font-size: 27px;
     font-weight: 800;
     text-align: center;
-    color: #356da9;
+    color: #ffffff;
     margin-bottom: 5px;
+    letter-spacing: -.7px;
 }
 
 .brand span {
-    color: #ed8fae;
+    color: #ef8eb8;
 }
 
 .sidebar-subtitle {
     text-align: center;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 2px;
-    color: #7595b9;
-    margin-bottom: 35px;
+    color: rgba(255,255,255,.72);
+    margin-bottom: 30px;
 }
 
 .menu-section {
     font-size: 10px;
     font-weight: 800;
-    color: #91a9c5;
+    color: rgba(255,255,255,.65);
     letter-spacing: 1.5px;
-    margin: 22px 12px 10px;
+    margin: 23px 12px 10px;
 }
 
 .menu-link {
     display: block;
-    padding: 11px 14px;
+    padding: 12px 14px;
     border-radius: 12px;
-    margin-bottom: 5px;
+    margin-bottom: 6px;
     font-size: 12px;
-    font-weight: 600;
-    color: #52779e;
-    transition: .2s;
+    font-weight: 700;
+    color: rgba(255,255,255,.90);
+    text-decoration: none;
+    transition: .2s ease;
 }
 
-.menu-link:hover,
+.menu-link:hover {
+    background: rgba(255,255,255,.13);
+    color: #ffffff;
+    transform: translateX(2px);
+}
+
 .menu-link.active {
-    background: #ffffff;
-    color: #356da9;
+    background: rgba(255,255,255,.22);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.10);
 }
 
 .menu-link.logout {
-    color: #df7897;
+    color: #ffd1e3;
+}
+
+.menu-link.logout:hover {
+    background: rgba(239,142,184,.20);
+    color: #ffffff;
 }
 
 .menu-group {
@@ -108,12 +133,12 @@ function menuAktif($halaman, $daftar)
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 13px;
+    padding: 13px 13px;
     border-radius: 12px;
     font-size: 11px;
     font-weight: 700;
-    color: #52779e;
-    transition: .2s;
+    color: rgba(255,255,255,.90);
+    transition: .2s ease;
 }
 
 .menu-heading::-webkit-details-marker {
@@ -121,32 +146,45 @@ function menuAktif($halaman, $daftar)
 }
 
 .menu-heading::after {
-    content: ">";
-    font-size: 16px;
-    color: #ed8fae;
-    transition: transform .2s;
+    content: "›";
+    font-size: 21px;
+    line-height: 1;
+    color: #ef8eb8;
+    transition: transform .2s ease;
 }
 
 .menu-group[open] .menu-heading::after {
-    content: ">";
     transform: rotate(90deg);
 }
 
 .menu-heading:hover,
 .menu-group[open] .menu-heading {
-    background: rgba(255,255,255,.65);
-    color: #356da9;
+    background: rgba(255,255,255,.13);
+    color: #ffffff;
 }
 
 .menu-sub {
-    padding: 5px 0 4px 12px;
-    margin-left: 10px;
-    border-left: 2px solid #c5dcf5;
+    padding: 6px 0 5px 12px;
+    margin: 4px 0 5px 10px;
+    border-left: 2px solid rgba(255,255,255,.30);
 }
 
 .menu-sub .menu-link {
     padding: 10px 12px;
     font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,.82);
+}
+
+.menu-sub .menu-link:hover {
+    color: #ffffff;
+    background: rgba(255,255,255,.13);
+}
+
+.menu-sub .menu-link.active {
+    color: #ffffff;
+    background: rgba(255,255,255,.22);
+    font-weight: 700;
 }
 
 .menu-group[open] .menu-sub {
@@ -168,7 +206,13 @@ function menuAktif($halaman, $daftar)
     .sidebar {
         width: 100%;
         height: auto;
+        min-height: auto;
         position: relative;
+        padding: 20px 17px;
+    }
+
+    .sidebar-subtitle {
+        margin-bottom: 20px;
     }
 }
 </style>
@@ -191,7 +235,7 @@ function menuAktif($halaman, $daftar)
         <?= in_array($halamanAktif, $kelompokMenu["master"], true) ? "open" : ""; ?>>
         <summary class="menu-heading">Master Data</summary>
         <div class="menu-sub">
-            <a href="sepeda.php" class="menu-link <?= menuAktif($halamanAktif, $kelompokMenu["master"]) && $halamanAktif === "sepeda.php" ? "active" : ""; ?>">Data Sepeda</a>
+            <a href="sepeda.php" class="menu-link <?= $halamanAktif === "sepeda.php" ? "active" : ""; ?>">Data Sepeda</a>
             <a href="kategori.php" class="menu-link <?= $halamanAktif === "kategori.php" ? "active" : ""; ?>">Kategori Sepeda</a>
             <a href="aksesoris.php" class="menu-link <?= $halamanAktif === "aksesoris.php" ? "active" : ""; ?>">Aksesoris</a>
             <a href="tarif.php" class="menu-link <?= $halamanAktif === "tarif.php" ? "active" : ""; ?>">Tarif Sewa</a>
@@ -235,6 +279,9 @@ function menuAktif($halaman, $daftar)
             <a href="aktivitas.php" class="menu-link <?= $halamanAktif === "aktivitas.php" ? "active" : ""; ?>">Log Aktivitas</a>
         </div>
     </details>
+
+    <div class="menu-section">KONFIGURASI</div>
+    <a href="pengaturan.php" class="menu-link <?= $halamanAktif === "pengaturan.php" ? "active" : ""; ?>">Pengaturan Website</a>
 
     <div class="menu-section">AKUN</div>
     <a href="../logout.php" class="menu-link logout">Keluar</a>

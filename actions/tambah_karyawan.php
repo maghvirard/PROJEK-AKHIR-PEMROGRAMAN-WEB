@@ -1,36 +1,63 @@
-
 <?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: ../admin/pegawai.php");
+    header("Location: ../admin/karyawan.php");
     exit;
 }
 
-$id_user = (int)($_POST["id_user"] ?? 0);
+if (!verifikasiTokenCSRF($_POST["csrf_token"] ?? "")) {
+    die("Permintaan tidak valid. Silakan muat ulang halaman.");
+}
+
+$nama = trim($_POST["nama"] ?? "");
+$email = trim($_POST["email"] ?? "");
+$no_hp = trim($_POST["no_hp"] ?? "");
+$password = $_POST["password"] ?? "";
+$konfirmasi = $_POST["konfirmasi_password"] ?? "";
 $jabatan = trim($_POST["jabatan"] ?? "");
 $alamat = trim($_POST["alamat"] ?? "");
-$tanggal_mulai = $_POST["tanggal_mulai_kerja"] ?? "";
+$tanggal = $_POST["tanggal_mulai_kerja"] ?? "";
 $id_admin = (int)$_SESSION["id_user"];
 
 if (
-    $id_user <= 0 ||
+    $nama === "" ||
+    $email === "" ||
+    $no_hp === "" ||
+    $password === "" ||
+    $konfirmasi === "" ||
     $jabatan === "" ||
     $alamat === "" ||
-    $tanggal_mulai === ""
+    strlen($nama) > 100 ||
+    strlen($email) > 100 ||
+    strlen($no_hp) > 20 ||
+    strlen($jabatan) > 100
 ) {
-    die("Semua data karyawan wajib diisi.");
+    die("Semua data wajib diisi dengan benar.");
+}
+
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    die("Format email tidak valid.");
+}
+
+if (strlen($password) < 8) {
+    die("Password minimal 8 karakter.");
+}
+
+if ($password !== $konfirmasi) {
+    die("Konfirmasi password tidak sesuai.");
 }
 
 if (
-    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal_mulai) ||
+    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) ||
     !checkdate(
-        (int)substr($tanggal_mulai, 5, 2),
-        (int)substr($tanggal_mulai, 8, 2),
-        (int)substr($tanggal_mulai, 0, 4)
+        (int)substr($tanggal, 5, 2),
+        (int)substr($tanggal, 8, 2),
+        (int)substr($tanggal, 0, 4)
     )
 ) {
     die("Tanggal mulai kerja tidak valid.");
@@ -39,46 +66,34 @@ if (
 mysqli_begin_transaction($conn);
 
 try {
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $role = "karyawan";
+    $status = "aktif";
 
-    // Ambil akun penyewa yang aktif
     $stmt = mysqli_prepare($conn, "
-        SELECT id_user
-        FROM users
-        WHERE id_user = ?
-          AND role = 'penyewa'
-          AND status = 'aktif'
-        FOR UPDATE
+        INSERT INTO users
+        (nama, email, password, no_hp, role, status)
+        VALUES (?, ?, ?, ?, ?, ?)
     ");
 
-    mysqli_stmt_bind_param($stmt, "i", $id_user);
-    mysqli_stmt_execute($stmt);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ssssss",
+        $nama,
+        $email,
+        $passwordHash,
+        $no_hp,
+        $role,
+        $status
+    );
 
-    $akun = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-    mysqli_stmt_close($stmt);
-
-    if (!$akun) {
-        throw new Exception("Akun penyewa tidak ditemukan atau tidak aktif.");
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal membuat akun karyawan. Periksa apakah email sudah digunakan.");
     }
 
-    // Pastikan belum terdaftar sebagai pegawai
-    $stmt = mysqli_prepare($conn, "
-        SELECT id_employee
-        FROM employees
-        WHERE id_user = ?
-        LIMIT 1
-    ");
-
-    mysqli_stmt_bind_param($stmt, "i", $id_user);
-    mysqli_stmt_execute($stmt);
-
-    $sudah_terdaftar = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $id_user = mysqli_insert_id($conn);
     mysqli_stmt_close($stmt);
 
-    if ($sudah_terdaftar) {
-        throw new Exception("Akun tersebut sudah terdaftar sebagai pegawai.");
-    }
-
-    // Masukkan data ke tabel employees
     $stmt = mysqli_prepare($conn, "
         INSERT INTO employees
         (id_user, jabatan, alamat, tanggal_mulai_kerja, status_kerja)
@@ -91,72 +106,43 @@ try {
         $id_user,
         $jabatan,
         $alamat,
-        $tanggal_mulai
+        $tanggal
     );
 
     if (!mysqli_stmt_execute($stmt)) {
-        throw new Exception("Gagal menyimpan data pegawai.");
+        throw new Exception("Gagal menyimpan data pekerjaan karyawan.");
     }
 
+    $id_employee = mysqli_insert_id($conn);
     mysqli_stmt_close($stmt);
 
-    // Ubah role akun menjadi karyawan
-    $stmt = mysqli_prepare($conn, "
-        UPDATE users
-        SET role = 'karyawan'
-        WHERE id_user = ?
-          AND role = 'penyewa'
-          AND status = 'aktif'
-    ");
-
-    mysqli_stmt_bind_param($stmt, "i", $id_user);
-
-    if (
-        !mysqli_stmt_execute($stmt) ||
-        mysqli_stmt_affected_rows($stmt) !== 1
-    ) {
-        throw new Exception("Gagal mengubah akun menjadi karyawan.");
-    }
-
-    mysqli_stmt_close($stmt);
-
-    // Catat aktivitas admin
-    $aktivitas = "Menambahkan karyawan";
-    $detail = "ID User: " . $id_user . ", Jabatan: " . $jabatan;
+    $aktivitas = "Menambahkan akun dan data karyawan";
+    $detail = "ID User: " . $id_user .
+        ", ID Karyawan: " . $id_employee .
+        ", Nama: " . $nama .
+        ", Jabatan: " . $jabatan;
 
     $log = mysqli_prepare($conn, "
-        INSERT INTO activity_logs
-        (id_user, aktivitas, detail)
+        INSERT INTO activity_logs (id_user, aktivitas, detail)
         VALUES (?, ?, ?)
     ");
 
-    if (!$log) {
-        throw new Exception("Gagal menyiapkan catatan aktivitas.");
-    }
-
-    mysqli_stmt_bind_param(
-        $log,
-        "iss",
-        $id_admin,
-        $aktivitas,
-        $detail
-    );
+    mysqli_stmt_bind_param($log, "iss", $id_admin, $aktivitas, $detail);
 
     if (!mysqli_stmt_execute($log)) {
-        throw new Exception("Gagal mencatat aktivitas admin.");
+        throw new Exception("Gagal mencatat aktivitas.");
     }
 
     mysqli_stmt_close($log);
 
     mysqli_commit($conn);
 
-    header("Location: ../admin/pegawai.php?status=tambah_berhasil");
+    header("Location: ../admin/karyawan.php?status=tambah_berhasil");
     exit;
 
 } catch (Throwable $e) {
-
     mysqli_rollback($conn);
 
-    die("Penambahan pegawai gagal: " .
-        htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+    die("Penambahan karyawan gagal: " .
+        htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8"));
 }

@@ -7,7 +7,6 @@ wajibRole("admin");
 
 $namaAdmin = $_SESSION["nama"] ?? "Administrator";
 
-// Mengambil kategori, jumlah sepeda, harga sewa, dan deposit
 $query = "
     SELECT
         c.id_kategori,
@@ -54,7 +53,6 @@ foreach ($kategori as $item) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Kategori Sepeda | SaVi Ride</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -69,13 +67,7 @@ foreach ($kategori as $item) {
         body {
             font-family: 'Poppins', sans-serif;
             color: #356da9;
-            background: linear-gradient(
-                135deg,
-                #dceeff 0%,
-                #eaf1ff 38%,
-                #f8e8f0 72%,
-                #ffe4ed 100%
-            );
+            background: linear-gradient(135deg, #dceeff 0%, #eaf1ff 38%, #f8e8f0 72%, #ffe4ed 100%);
             background-attachment: fixed;
             min-height: 100vh;
         }
@@ -111,13 +103,13 @@ foreach ($kategori as $item) {
         }
 
         .admin-profile {
-            background: rgba(255, 255, 255, .85);
+            background: rgba(255,255,255,.85);
             padding: 11px 18px;
             border-radius: 14px;
             font-size: 13px;
             font-weight: 700;
             color: #356da9;
-            box-shadow: 0 5px 18px rgba(93, 130, 170, .12);
+            box-shadow: 0 5px 18px rgba(93,130,170,.12);
         }
 
         .welcome {
@@ -126,7 +118,7 @@ foreach ($kategori as $item) {
             border-radius: 22px;
             color: white;
             margin-bottom: 25px;
-            box-shadow: 0 7px 22px rgba(57, 121, 207, .16);
+            box-shadow: 0 7px 22px rgba(57,121,207,.16);
         }
 
         .welcome h2 {
@@ -138,7 +130,6 @@ foreach ($kategori as $item) {
         .welcome p {
             font-size: 13px;
             line-height: 1.8;
-            opacity: .95;
         }
 
         .stats {
@@ -149,10 +140,10 @@ foreach ($kategori as $item) {
         }
 
         .stat-card {
-            background: rgba(255, 255, 255, .9);
+            background: rgba(255,255,255,.9);
             padding: 22px;
             border-radius: 18px;
-            box-shadow: 0 6px 20px rgba(93, 130, 170, .12);
+            box-shadow: 0 6px 20px rgba(93,130,170,.12);
         }
 
         .stat-card .label {
@@ -183,10 +174,10 @@ foreach ($kategori as $item) {
         }
 
         .category-card {
-            background: rgba(255, 255, 255, .92);
+            background: rgba(255,255,255,.92);
             border-radius: 18px;
             padding: 23px;
-            box-shadow: 0 6px 20px rgba(93, 130, 170, .10);
+            box-shadow: 0 6px 20px rgba(93,130,170,.10);
             border-top: 4px solid #3979cf;
             transition: .2s;
         }
@@ -249,18 +240,74 @@ foreach ($kategori as $item) {
         }
 
         .table-container {
-            background: rgba(255, 255, 255, .92);
-            border: 1px solid rgba(255, 255, 255, .8);
+            background: rgba(255,255,255,.92);
+            border: 1px solid rgba(255,255,255,.8);
             border-radius: 18px;
             padding: 23px;
-            box-shadow: 0 6px 20px rgba(93, 130, 170, .12);
+            box-shadow: 0 6px 20px rgba(93,130,170,.12);
         }
 
-        .table-container h2 {
+        .table-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .table-heading h2 {
             color: #356da9;
             font-size: 17px;
             font-weight: 800;
-            margin-bottom: 20px;
+        }
+
+        .btn-add-category {
+            display: inline-block;
+            padding: 10px 17px;
+            border-radius: 8px;
+            background: #3979cf;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            transition: .2s;
+        }
+
+        .btn-add-category:hover {
+            background: #245da9;
+        }
+
+        .btn-edit-category {
+            display: inline-block;
+            padding: 7px 13px;
+            border-radius: 7px;
+            background: #fff0f6;
+            color: #df6d9f;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .btn-edit-category:hover {
+            background: #ef8eb8;
+            color: white;
+        }
+
+        .btn-delete-category {
+            display: inline-block;
+            padding: 7px 13px;
+            border: none;
+            border-radius: 7px;
+            background: #ffe8e8;
+            color: #d9534f;
+            font-family: 'Poppins', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-delete-category:hover {
+            background: #d9534f;
+            color: white;
         }
 
         .table-wrapper {
@@ -270,7 +317,7 @@ foreach ($kategori as $item) {
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 600px;
+            min-width: 750px;
         }
 
         th {
@@ -294,11 +341,35 @@ foreach ($kategori as $item) {
             background: #fbfdff;
         }
 
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
         .empty {
             text-align: center;
             padding: 28px;
             color: #91a9c5;
             font-size: 12px;
+        }
+
+        .alert {
+            padding: 13px 17px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .alert-success {
+            background: #e5f8ed;
+            color: #27834d;
+        }
+
+        .alert-error {
+            background: #ffe8e8;
+            color: #c74747;
         }
 
         .footer {
@@ -352,6 +423,16 @@ foreach ($kategori as $item) {
         </div>
     </header>
 
+    <?php if (isset($_GET["status"]) && $_GET["status"] === "hapus_berhasil"): ?>
+        <div class="alert alert-success">
+            Kategori berhasil dihapus.
+        </div>
+    <?php elseif (isset($_GET["status"]) && $_GET["status"] === "berhasil"): ?>
+        <div class="alert alert-success">
+            Data kategori berhasil disimpan.
+        </div>
+    <?php endif; ?>
+
     <section class="welcome">
         <h2>Manajemen Kategori dan Tarif</h2>
         <p>
@@ -361,7 +442,6 @@ foreach ($kategori as $item) {
     </section>
 
     <section class="stats">
-
         <div class="stat-card">
             <div class="label">TOTAL KATEGORI</div>
             <div class="number"><?= $totalKategori; ?></div>
@@ -371,7 +451,6 @@ foreach ($kategori as $item) {
             <div class="label">TOTAL UNIT SEPEDA</div>
             <div class="number"><?= $totalSepeda; ?></div>
         </div>
-
     </section>
 
     <h2 class="section-title">Ringkasan Kategori Sepeda</h2>
@@ -382,7 +461,6 @@ foreach ($kategori as $item) {
 
             <?php
             $namaKategori = $item["nama_kategori"];
-
             $inisial = "S";
 
             if (stripos($namaKategori, "Gunung") !== false) {
@@ -395,20 +473,15 @@ foreach ($kategori as $item) {
             ?>
 
             <article class="category-card">
-
                 <div class="category-icon">
                     <?= htmlspecialchars($inisial); ?>
                 </div>
 
-                <h3>
-                    <?= htmlspecialchars($namaKategori); ?>
-                </h3>
+                <h3><?= htmlspecialchars($namaKategori); ?></h3>
 
                 <div class="category-info">
                     <span>Jumlah Sepeda</span>
-                    <strong>
-                        <?= (int) $item["jumlah_sepeda"]; ?> Unit
-                    </strong>
+                    <strong><?= (int) $item["jumlah_sepeda"]; ?> Unit</strong>
                 </div>
 
                 <div class="category-info">
@@ -428,7 +501,6 @@ foreach ($kategori as $item) {
                             : "-"; ?>
                     </strong>
                 </div>
-
             </article>
 
         <?php endforeach; ?>
@@ -441,10 +513,15 @@ foreach ($kategori as $item) {
 
     <section class="table-container">
 
-        <h2>Daftar Kategori Sepeda</h2>
+        <div class="table-heading">
+            <h2>Daftar Kategori Sepeda</h2>
+
+            <a href="tambah_kategori.php" class="btn-add-category">
+                + Tambah Kategori
+            </a>
+        </div>
 
         <div class="table-wrapper">
-
             <table>
                 <thead>
                     <tr>
@@ -453,6 +530,7 @@ foreach ($kategori as $item) {
                         <th>Jumlah Sepeda</th>
                         <th>Harga per Jam</th>
                         <th>Deposit</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
 
@@ -484,6 +562,36 @@ foreach ($kategori as $item) {
                                         ? rupiah($item["jumlah_deposit"])
                                         : "-"; ?>
                                 </td>
+
+                                <td>
+                                    <div class="action-buttons">
+
+                                        <a
+                                            href="edit_kategori.php?id=<?= (int) $item["id_kategori"]; ?>"
+                                            class="btn-edit-category">
+                                            Edit
+                                        </a>
+
+                                        <form
+                                            action="../actions/hapus_kategori.php"
+                                            method="POST"
+                                            onsubmit="return confirm('Yakin ingin menghapus kategori <?= htmlspecialchars($item["nama_kategori"], ENT_QUOTES); ?>?');">
+
+                                            <input
+                                                type="hidden"
+                                                name="id_kategori"
+                                                value="<?= (int) $item["id_kategori"]; ?>">
+
+                                            <button
+                                                type="submit"
+                                                class="btn-delete-category">
+                                                Hapus
+                                            </button>
+
+                                        </form>
+
+                                    </div>
+                                </td>
                             </tr>
 
                         <?php endforeach; ?>
@@ -491,7 +599,7 @@ foreach ($kategori as $item) {
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="5" class="empty">
+                            <td colspan="6" class="empty">
                                 Belum ada data kategori.
                             </td>
                         </tr>
@@ -500,7 +608,6 @@ foreach ($kategori as $item) {
 
                 </tbody>
             </table>
-
         </div>
 
     </section>

@@ -10,65 +10,103 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
-$id = (int) ($_POST["id_aksesori"] ?? 0);
+$id = filter_var($_POST["id_aksesori"] ?? null, FILTER_VALIDATE_INT);
 
-if ($id <= 0) {
+if ($id === false || $id === null || $id <= 0) {
     die("ID aksesoris tidak valid.");
 }
 
-// Ambil data aksesoris
-$stmt = mysqli_prepare(
-    $conn,
-    "SELECT nama_aksesori, stok, stok_tersedia
-     FROM accessories
-     WHERE id_aksesori = ?"
-);
+mysqli_begin_transaction($conn);
 
-mysqli_stmt_bind_param($stmt, "i", $id);
-mysqli_stmt_execute($stmt);
+try {
+    // Ambil dan kunci data aksesoris.
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT nama_aksesori, stok, stok_tersedia
+         FROM accessories
+         WHERE id_aksesori = ?
+         FOR UPDATE"
+    );
 
-$result = mysqli_stmt_get_result($stmt);
-$data = mysqli_fetch_assoc($result);
-mysqli_stmt_close($stmt);
+    if (!$stmt) {
+        throw new Exception(mysqli_error($conn));
+    }
 
-if (!$data) {
-    die("Aksesoris tidak ditemukan.");
-}
+    mysqli_stmt_bind_param($stmt, "i", $id);
 
-// Pastikan tidak ada aksesoris yang sedang dipinjam
-if ((int) $data["stok"] !== (int) $data["stok_tersedia"]) {
-    die("Aksesoris tidak dapat dihapus karena masih ada yang dipinjam.");
-}
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception(mysqli_stmt_error($stmt));
+    }
 
-// Hapus aksesoris
-$stmt = mysqli_prepare(
-    $conn,
-    "DELETE FROM accessories WHERE id_aksesori = ?"
-);
+    $result = mysqli_stmt_get_result($stmt);
+    $data = mysqli_fetch_assoc($result);
+    mysqli_stmt_close($stmt);
 
-mysqli_stmt_bind_param($stmt, "i", $id);
+    if (!$data) {
+        throw new Exception("Aksesoris tidak ditemukan.");
+    }
 
-if (mysqli_stmt_execute($stmt)) {
+    // Pastikan tidak ada aksesoris yang sedang dipinjam.
+    if ((int) $data["stok"] !== (int) $data["stok_tersedia"]) {
+        throw new Exception(
+            "Aksesoris tidak dapat dihapus karena masih ada yang dipinjam."
+        );
+    }
 
-    $id_user = $_SESSION["id_user"];
+    // Hapus data aksesoris.
+    $stmt = mysqli_prepare(
+        $conn,
+        "DELETE FROM accessories WHERE id_aksesori = ?"
+    );
+
+    if (!$stmt) {
+        throw new Exception(mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id);
+
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception(mysqli_stmt_error($stmt));
+    }
+
+    mysqli_stmt_close($stmt);
+
+    // Catat aktivitas admin.
+    $id_user = (int) $_SESSION["id_user"];
     $aktivitas = "Menghapus aksesoris";
     $detail = "Aksesoris: " . $data["nama_aksesori"];
 
     $log = mysqli_prepare(
         $conn,
-        "INSERT INTO activity_logs (id_user, aktivitas, detail)
+        "INSERT INTO activity_logs
+         (id_user, aktivitas, detail)
          VALUES (?, ?, ?)"
     );
 
-    if ($log) {
-        mysqli_stmt_bind_param($log, "iss", $id_user, $aktivitas, $detail);
-        mysqli_stmt_execute($log);
-        mysqli_stmt_close($log);
+    if (!$log) {
+        throw new Exception(mysqli_error($conn));
     }
+
+    mysqli_stmt_bind_param(
+        $log,
+        "iss",
+        $id_user,
+        $aktivitas,
+        $detail
+    );
+
+    if (!mysqli_stmt_execute($log)) {
+        throw new Exception(mysqli_stmt_error($log));
+    }
+
+    mysqli_stmt_close($log);
+
+    mysqli_commit($conn);
 
     header("Location: ../admin/aksesoris.php?status=hapus_berhasil");
     exit;
 
-} else {
-    die("Gagal menghapus aksesoris: " . mysqli_stmt_error($stmt));
+} catch (Throwable $e) {
+    mysqli_rollback($conn);
+    die("Gagal menghapus aksesoris: " . htmlspecialchars($e->getMessage()));
 }

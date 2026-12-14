@@ -1,6 +1,6 @@
-
 <?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
@@ -10,19 +10,29 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
+if (!verifikasiTokenCSRF($_POST["csrf_token"] ?? "")) {
+    die("Permintaan tidak valid. Silakan muat ulang halaman.");
+}
+
 $id_deposit = (int)($_POST["id_deposit"] ?? 0);
-$jumlah_dikembalikan = (float)($_POST["jumlah_dikembalikan"] ?? -1);
+$input_pengembalian = $_POST["jumlah_dikembalikan"] ?? "";
 $keterangan = trim($_POST["keterangan"] ?? "");
 $id_user = (int)$_SESSION["id_user"];
+
+if (
+    $id_deposit <= 0 ||
+    !is_numeric($input_pengembalian) ||
+    $id_user <= 0
+) {
+    die("Data deposit tidak valid.");
+}
+
+$jumlah_dikembalikan = round((float)$input_pengembalian, 2);
 
 mysqli_begin_transaction($conn);
 
 try {
-    if ($id_deposit <= 0 || $jumlah_dikembalikan < 0) {
-        throw new Exception("Data deposit tidak valid.");
-    }
-
-    // 1. Kunci dan ambil data deposit
+    // 1. Kunci data deposit.
     $stmt = mysqli_prepare($conn, "
         SELECT id_deposit, id_booking_item, jumlah_deposit, status
         FROM deposits
@@ -37,94 +47,107 @@ try {
     mysqli_stmt_close($stmt);
 
     if (!$deposit) {
-        throw new Exception("Deposit tidak ditemukan.");
+        throw new Exception("Data deposit tidak ditemukan.");
     }
 
     if ($deposit["status"] !== "ditahan") {
-        throw new Exception("Deposit harus berstatus ditahan sebelum diproses.");
+        throw new Exception("Deposit tidak berstatus ditahan atau sudah diproses.");
     }
 
-    $jumlah_awal = (float)$deposit["jumlah_deposit"];
+    $jumlah_awal = round((float)$deposit["jumlah_deposit"], 2);
 
-    if ($jumlah_dikembalikan > $jumlah_awal) {
-        throw new Exception("Jumlah pengembalian melebihi deposit awal.");
+    if (
+        $jumlah_awal <= 0 ||
+        $jumlah_dikembalikan < 0 ||
+        $jumlah_dikembalikan > $jumlah_awal
+    ) {
+        throw new Exception("Nominal pengembalian tidak valid.");
     }
 
-    $jumlah_dipotong = $jumlah_awal - $jumlah_dikembalikan;
+    $jumlah_dipotong = round(
+        $jumlah_awal - $jumlah_dikembalikan,
+        2
+    );
+
+    // 2. Pastikan sepeda sudah memiliki catatan pengembalian.
+    $id_booking_item = (int)$deposit["id_booking_item"];
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT id_return
+        FROM returns
+        WHERE id_booking_item = ?
+        LIMIT 1
+        FOR UPDATE
+    ");
+
+    mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
+    mysqli_stmt_execute($stmt);
+
+    $data_return = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    if (!$data_return) {
+        throw new Exception(
+            "Deposit belum dapat diproses karena sepeda belum tercatat dikembalikan."
+        );
+    }
+
+    $id_return = (int)$data_return["id_return"];
+
+    // 3. Ambil dan kunci seluruh denda yang belum dibayar.
+    $stmt = mysqli_prepare($conn, "
+        SELECT id_denda, jumlah_denda
+        FROM fines
+        WHERE id_return = ?
+          AND status_pembayaran = 'belum_dibayar'
+        ORDER BY id_denda ASC
+        FOR UPDATE
+    ");
+
+    mysqli_stmt_bind_param($stmt, "i", $id_return);
+    mysqli_stmt_execute($stmt);
+
+    $result_denda = mysqli_stmt_get_result($stmt);
+    $total_denda = 0;
+    $daftar_denda = [];
+
+    while ($denda = mysqli_fetch_assoc($result_denda)) {
+        $nilai_denda = round((float)$denda["jumlah_denda"], 2);
+
+        if ($nilai_denda <= 0) {
+            throw new Exception("Terdapat nominal denda yang tidak valid.");
+        }
+
+        $total_denda = round($total_denda + $nilai_denda, 2);
+        $daftar_denda[] = $denda;
+    }
+
+    mysqli_stmt_close($stmt);
+
+    // 4. Potongan wajib sama dengan total denda yang belum dibayar.
+    if ($total_denda > $jumlah_awal) {
+        throw new Exception(
+            "Total denda melebihi deposit. Deposit tidak dapat diproses otomatis."
+        );
+    }
+
+    if (abs($jumlah_dipotong - $total_denda) > 0.01) {
+        throw new Exception(
+            "Nominal potongan harus sama dengan total denda yang belum dibayar."
+        );
+    }
 
     if ($jumlah_dipotong > 0 && $keterangan === "") {
-        throw new Exception("Alasan pemotongan wajib diisi.");
+        throw new Exception("Alasan pemotongan deposit wajib diisi.");
     }
 
-    if ($keterangan === "") {
+    if ($jumlah_dipotong === 0.0 && $keterangan === "") {
         $keterangan = "Deposit dikembalikan penuh oleh admin.";
     }
 
-    
-// 2. Cari data pengembalian sepeda
-$stmt = mysqli_prepare($conn, "
-    SELECT id_return
-    FROM returns
-    WHERE id_booking_item = ?
-    LIMIT 1
-");
-
-mysqli_stmt_bind_param(
-    $stmt,
-    "i",
-    $deposit["id_booking_item"]
-);
-
-mysqli_stmt_execute($stmt);
-
-$data_return = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-mysqli_stmt_close($stmt);
-
-if (!$data_return) {
-    throw new Exception("Data pengembalian sepeda belum ditemukan.");
-}
-
-// 3. Ambil seluruh denda yang belum dibayar
-$stmt = mysqli_prepare($conn, "
-    SELECT id_denda, jumlah_denda
-    FROM fines
-    WHERE id_return = ?
-      AND status_pembayaran = 'belum_dibayar'
-    ORDER BY id_denda ASC
-    FOR UPDATE
-");
-
-mysqli_stmt_bind_param(
-    $stmt,
-    "i",
-    $data_return["id_return"]
-);
-
-mysqli_stmt_execute($stmt);
-$result_denda = mysqli_stmt_get_result($stmt);
-
-$total_denda = 0;
-$daftar_denda = [];
-
-while ($denda = mysqli_fetch_assoc($result_denda)) {
-    $total_denda += (float)$denda["jumlah_denda"];
-    $daftar_denda[] = $denda;
-}
-
-mysqli_stmt_close($stmt);
-
-// 4. Pastikan potongan deposit sesuai total denda
-if (abs($total_denda - $jumlah_dipotong) > 0.01) {
-    throw new Exception(
-        "Jumlah potongan tidak sesuai dengan total denda yang belum dibayar. Total denda: Rp " .
-        number_format($total_denda, 0, ",", ".")
-    );
-}
-
-// 5. Tandai denda sebagai dipotong dari deposit
-if ($jumlah_dipotong > 0) {
-
+    // 5. Tandai denda sebagai dipotong dari deposit.
     foreach ($daftar_denda as $denda) {
+        $id_denda = (int)$denda["id_denda"];
 
         $update = mysqli_prepare($conn, "
             UPDATE fines
@@ -135,27 +158,25 @@ if ($jumlah_dipotong > 0) {
               AND status_pembayaran = 'belum_dibayar'
         ");
 
-        mysqli_stmt_bind_param(
-            $update,
-            "i",
-            $denda["id_denda"]
-        );
+        mysqli_stmt_bind_param($update, "i", $id_denda);
 
-        if (!mysqli_stmt_execute($update)) {
+        if (
+            !mysqli_stmt_execute($update) ||
+            mysqli_stmt_affected_rows($update) !== 1
+        ) {
+            mysqli_stmt_close($update);
             throw new Exception("Gagal memperbarui status denda.");
         }
 
         mysqli_stmt_close($update);
     }
-}
 
-
-    // 5. Tentukan status deposit
+    // 6. Tentukan status akhir deposit.
     $status = ($jumlah_dipotong > 0)
         ? "dipotong"
         : "dikembalikan";
 
-    // 6. Perbarui data deposit
+    // 7. Perbarui deposit.
     $stmt = mysqli_prepare($conn, "
         UPDATE deposits
         SET
@@ -180,12 +201,13 @@ if ($jumlah_dipotong > 0) {
         !mysqli_stmt_execute($stmt) ||
         mysqli_stmt_affected_rows($stmt) !== 1
     ) {
-        throw new Exception("Gagal memperbarui deposit.");
+        mysqli_stmt_close($stmt);
+        throw new Exception("Gagal memperbarui data deposit.");
     }
 
     mysqli_stmt_close($stmt);
 
-    // 7. Catat aktivitas admin
+    // 8. Catat aktivitas admin.
     $aktivitas = "Memproses pengembalian deposit";
 
     $detail = "Deposit ID " . $id_deposit .
@@ -199,31 +221,31 @@ if ($jumlah_dipotong > 0) {
         VALUES (?, ?, ?)
     ");
 
-    mysqli_stmt_bind_param(
-        $stmt,
-        "iss",
-        $id_user,
-        $aktivitas,
-        $detail
-    );
+    mysqli_stmt_bind_param($stmt, "iss", $id_user, $aktivitas, $detail);
 
     if (!mysqli_stmt_execute($stmt)) {
+        mysqli_stmt_close($stmt);
         throw new Exception("Gagal mencatat aktivitas.");
     }
 
     mysqli_stmt_close($stmt);
 
-    // 8. Simpan seluruh perubahan
     mysqli_commit($conn);
 
-    header("Location: ../admin/detail_deposit.php?id=" .
-        $id_deposit . "&status=berhasil");
+    header(
+        "Location: ../admin/detail_deposit.php?id=" .
+        $id_deposit . "&status=berhasil"
+    );
     exit;
 
 } catch (Throwable $e) {
-
     mysqli_rollback($conn);
 
-    die("Proses deposit gagal: " .
-        htmlspecialchars($e->getMessage()));
+    error_log("Proses deposit gagal: " . $e->getMessage());
+
+    die(
+        "Proses deposit gagal. Tidak ada perubahan yang disimpan. " .
+        "Periksa data pengembalian dan denda terlebih dahulu."
+    );
 }
+?>

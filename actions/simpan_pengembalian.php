@@ -1,6 +1,7 @@
 
 <?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("karyawan");
@@ -12,10 +13,15 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
+// Validasi CSRF
+if (!verifikasiTokenCSRF($_POST["csrf_token"] ?? null)) {
+    die("Token keamanan tidak valid. Silakan muat ulang halaman.");
+}
+
 $id_booking_item = (int) ($_POST["id_booking_item"] ?? 0);
 $kondisi = $_POST["kondisi_sepeda"] ?? "";
 $catatan = trim($_POST["catatan"] ?? "");
-$id_user = (int) $_SESSION["id_user"];
+$id_user = (int) ($_SESSION["id_user"] ?? 0);
 
 if (
     $id_booking_item <= 0 ||
@@ -25,7 +31,11 @@ if (
     die("Data pengembalian tidak valid.");
 }
 
-// Ambil ID karyawan
+if (strlen($catatan) > 5000) {
+    die("Catatan pengembalian terlalu panjang.");
+}
+
+// Ambil data karyawan aktif
 $stmt = mysqli_prepare($conn, "
     SELECT id_employee
     FROM employees
@@ -56,19 +66,23 @@ $id_karyawan = (int) $data_karyawan["id_employee"];
 mysqli_begin_transaction($conn);
 
 try {
-
-    // 1. Ambil dan kunci data booking item
+    // 1. Ambil dan kunci data booking, sepeda, dan serah terima
     $stmt = mysqli_prepare($conn, "
         SELECT
             bi.id_booking_item,
+            bi.id_booking,
             bi.id_sepeda,
             bi.harga_sewa,
+            bi.deposit,
             bi.waktu_selesai_aktual,
-            b.id_booking,
-            b.status
+            b.status AS status_booking,
+            bs.status AS status_sepeda
         FROM booking_items bi
-        JOIN bookings b ON bi.id_booking = b.id_booking
-        JOIN rental_handovers rh
+        INNER JOIN bookings b
+            ON bi.id_booking = b.id_booking
+        INNER JOIN bikes bs
+            ON bi.id_sepeda = bs.id_sepeda
+        INNER JOIN rental_handovers rh
             ON bi.id_booking_item = rh.id_booking_item
         WHERE bi.id_booking_item = ?
         FOR UPDATE
@@ -88,7 +102,19 @@ try {
         throw new Exception("Data serah terima tidak ditemukan.");
     }
 
-    // 2. Cek pengembalian sebelumnya
+    if ($item["status_booking"] !== "berlangsung") {
+        throw new Exception("Booking tidak sedang berlangsung.");
+    }
+
+    if ($item["status_sepeda"] !== "disewa") {
+        throw new Exception("Sepeda tidak berstatus sedang disewa.");
+    }
+
+    if (empty($item["waktu_selesai_aktual"])) {
+        throw new Exception("Waktu selesai sewa belum tersedia.");
+    }
+
+    // 2. Cek apakah sepeda sudah pernah dikembalikan
     $stmt = mysqli_prepare($conn, "
         SELECT id_return
         FROM returns
@@ -113,11 +139,7 @@ try {
         throw new Exception("Sepeda sudah dikembalikan sebelumnya.");
     }
 
-    if (empty($item["waktu_selesai_aktual"])) {
-        throw new Exception("Waktu selesai sewa belum tersedia.");
-    }
-
-    // 3. Hitung keterlambatan
+    // 3. Hitung keterlambatan dan denda
     $batas = strtotime($item["waktu_selesai_aktual"]);
     $sekarang = time();
 
@@ -132,7 +154,46 @@ try {
     $harga_per_jam = (float) $item["harga_sewa"];
     $jumlah_denda = $terlambat * $harga_per_jam;
 
-    // 4. Simpan pengembalian
+    // 4. Kunci dan periksa data deposit
+    $stmt = mysqli_prepare($conn, "
+        SELECT
+            id_deposit,
+            jumlah_deposit,
+            jumlah_dikembalikan,
+            status
+        FROM deposits
+        WHERE id_booking_item = ?
+        LIMIT 1
+        FOR UPDATE
+    ");
+
+    if (!$stmt) {
+        throw new Exception(mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
+    mysqli_stmt_execute($stmt);
+
+    $deposit = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    if (
+        (float) $item["deposit"] > 0 &&
+        !$deposit
+    ) {
+        throw new Exception("Data deposit untuk sepeda ini tidak ditemukan.");
+    }
+
+    if (
+        $deposit &&
+        $deposit["status"] !== "menunggu"
+    ) {
+        throw new Exception(
+            "Deposit sudah diproses atau sedang ditahan. Periksa data deposit terlebih dahulu."
+        );
+    }
+
+    // 5. Simpan data pengembalian
     $stmt = mysqli_prepare($conn, "
         INSERT INTO returns (
             id_booking_item,
@@ -166,14 +227,13 @@ try {
     $id_return = mysqli_insert_id($conn);
     mysqli_stmt_close($stmt);
 
-    // 5. Simpan denda keterlambatan
+    // 6. Simpan denda keterlambatan jika ada
     if ($jumlah_denda > 0) {
-
         $jenis_denda = "keterlambatan";
         $status_denda = "belum_dibayar";
 
         $keterangan = "Keterlambatan " .
-            $terlambat . " jam. Denda Rp " .
+            $terlambat . " jam. Total denda Rp " .
             number_format($jumlah_denda, 0, ",", ".");
 
         $stmt = mysqli_prepare($conn, "
@@ -208,15 +268,25 @@ try {
         mysqli_stmt_close($stmt);
     }
 
-    // 6. Perbarui status sepeda
-    $status_sepeda = ($kondisi === "baik")
-        ? "tersedia"
-        : "perawatan";
+    // 7. Perbarui kondisi dan status sepeda
+    if ($kondisi === "baik") {
+        $kondisi_database = "baik";
+        $status_sepeda = "tersedia";
+    } elseif ($kondisi === "rusak") {
+        $kondisi_database = "rusak";
+        $status_sepeda = "nonaktif";
+    } else {
+        $kondisi_database = "perawatan";
+        $status_sepeda = "nonaktif";
+    }
 
     $stmt = mysqli_prepare($conn, "
         UPDATE bikes
-        SET status = ?
+        SET
+            kondisi = ?,
+            status = ?
         WHERE id_sepeda = ?
+          AND status = 'disewa'
     ");
 
     if (!$stmt) {
@@ -225,7 +295,8 @@ try {
 
     mysqli_stmt_bind_param(
         $stmt,
-        "si",
+        "ssi",
+        $kondisi_database,
         $status_sepeda,
         $item["id_sepeda"]
     );
@@ -234,44 +305,28 @@ try {
         throw new Exception(mysqli_stmt_error($stmt));
     }
 
-    mysqli_stmt_close($stmt);
-
-    // 7. Proses deposit
-    $stmt = mysqli_prepare($conn, "
-        SELECT id_deposit, jumlah_deposit
-        FROM deposits
-        WHERE id_booking_item = ?
-        FOR UPDATE
-    ");
-
-    if (!$stmt) {
-        throw new Exception(mysqli_error($conn));
+    if (mysqli_stmt_affected_rows($stmt) !== 1) {
+        throw new Exception("Status sepeda gagal diperbarui.");
     }
 
-    mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
-    mysqli_stmt_execute($stmt);
-
-    $deposit = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     mysqli_stmt_close($stmt);
 
+    // 8. Proses deposit
     if ($deposit) {
-
         $jumlah_deposit = (float) $deposit["jumlah_deposit"];
 
         if ($kondisi !== "baik") {
-
-            // Deposit ditahan untuk pemeriksaan kondisi sepeda
+            // Deposit ditahan jika sepeda rusak/perlu perawatan
             $dikembalikan = 0;
             $status_deposit = "ditahan";
 
             $ket_deposit =
-                "Deposit ditahan karena sepeda " .
-                ($kondisi === "rusak" ? "rusak." : "memerlukan perawatan.") .
-                " Perlu pemeriksaan lebih lanjut.";
+                "Deposit ditahan karena kondisi sepeda: " .
+                $kondisi .
+                ". Menunggu pemeriksaan dan keputusan admin.";
 
         } else {
-
-            // Deposit digunakan untuk membayar denda keterlambatan
+            // Deposit dipakai untuk membayar denda keterlambatan
             $potongan = min($jumlah_deposit, $jumlah_denda);
 
             $dikembalikan = $jumlah_deposit - $potongan;
@@ -284,19 +339,18 @@ try {
                 $ket_deposit =
                     "Deposit dipotong Rp " .
                     number_format($potongan, 0, ",", ".") .
-                    " untuk denda keterlambatan.";
+                    " untuk membayar denda keterlambatan.";
 
-                // Kurangi sisa denda yang belum terbayar
                 if ($jumlah_denda <= $jumlah_deposit) {
-
+                    // Denda lunas dari deposit
                     $stmt = mysqli_prepare($conn, "
                         UPDATE fines
                         SET
-                            status_pembayaran = 'sudah_dibayar',
+                            status_pembayaran = 'dipotong_deposit',
                             tanggal_pembayaran = NOW(),
                             keterangan = CONCAT(
                                 COALESCE(keterangan, ''),
-                                ' Denda telah dilunasi melalui potongan deposit.'
+                                ' Denda dilunasi melalui potongan deposit.'
                             )
                         WHERE id_return = ?
                           AND jenis_denda = 'keterlambatan'
@@ -309,8 +363,15 @@ try {
                     mysqli_stmt_bind_param($stmt, "i", $id_return);
 
                 } else {
-
+                    // Deposit hanya membayar sebagian denda
                     $sisa_denda = $jumlah_denda - $jumlah_deposit;
+
+                    $potongan_teks = number_format(
+                        $jumlah_deposit,
+                        0,
+                        ",",
+                        "."
+                    );
 
                     $stmt = mysqli_prepare($conn, "
                         UPDATE fines
@@ -318,9 +379,9 @@ try {
                             jumlah_denda = ?,
                             keterangan = CONCAT(
                                 COALESCE(keterangan, ''),
-                                ' Sebagian denda Rp ',
+                                ' Sebesar Rp ',
                                 ?,
-                                ' telah dipotong dari deposit.'
+                                ' telah dipotong dari deposit. Sisa denda masih harus dibayar.'
                             )
                         WHERE id_return = ?
                           AND jenis_denda = 'keterlambatan'
@@ -329,13 +390,6 @@ try {
                     if (!$stmt) {
                         throw new Exception(mysqli_error($conn));
                     }
-
-                    $potongan_teks = number_format(
-                        $jumlah_deposit,
-                        0,
-                        ",",
-                        "."
-                    );
 
                     mysqli_stmt_bind_param(
                         $stmt,
@@ -365,6 +419,7 @@ try {
                 tanggal_pengembalian = NOW(),
                 keterangan = ?
             WHERE id_deposit = ?
+              AND status = 'menunggu'
         ");
 
         if (!$stmt) {
@@ -384,10 +439,14 @@ try {
             throw new Exception(mysqli_stmt_error($stmt));
         }
 
+        if (mysqli_stmt_affected_rows($stmt) !== 1) {
+            throw new Exception("Data deposit gagal diperbarui.");
+        }
+
         mysqli_stmt_close($stmt);
     }
 
-    // 8. Periksa apakah semua sepeda sudah dikembalikan
+    // 9. Periksa apakah seluruh sepeda dalam booking sudah kembali
     $stmt = mysqli_prepare($conn, "
         SELECT
             COUNT(*) AS total,
@@ -415,11 +474,11 @@ try {
         (int) $data_total["total"] > 0 &&
         (int) $data_total["total"] === (int) $data_total["selesai"]
     ) {
-
         $stmt = mysqli_prepare($conn, "
             UPDATE bookings
             SET status = 'selesai'
             WHERE id_booking = ?
+              AND status = 'berlangsung'
         ");
 
         if (!$stmt) {
@@ -439,13 +498,16 @@ try {
         mysqli_stmt_close($stmt);
     }
 
-    // 9. Catat aktivitas karyawan
+    // 10. Catat aktivitas karyawan
     $aktivitas = "Pengembalian sepeda";
 
     $detail = "Pengembalian booking item ID " .
         $id_booking_item .
-        " berhasil diproses. Kondisi: " . $kondisi .
-        ". Keterlambatan: " . $terlambat . " jam.";
+        " berhasil diproses. Kondisi: " .
+        $kondisi .
+        ". Keterlambatan: " .
+        $terlambat .
+        " jam.";
 
     $stmt = mysqli_prepare($conn, "
         INSERT INTO activity_logs (
@@ -474,21 +536,17 @@ try {
 
     mysqli_stmt_close($stmt);
 
-    // 10. Simpan seluruh perubahan
+    // 11. Simpan seluruh perubahan
     mysqli_commit($conn);
 
-    header(
-        "Location: ../karyawan/pengembalian.php?status=berhasil"
-    );
+    header("Location: ../karyawan/pengembalian.php?status=berhasil");
     exit;
 
 } catch (Throwable $e) {
-
     mysqli_rollback($conn);
 
     die(
         "Pengembalian gagal: " .
-        htmlspecialchars($e->getMessage())
+        htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8")
     );
 }
-?>

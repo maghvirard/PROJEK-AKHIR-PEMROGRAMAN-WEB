@@ -1,4 +1,4 @@
-
+﻿
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
@@ -454,8 +454,8 @@ $stmt->close();
 
                             <span>
                                 <?= escapeRiwayat($item["kode_sepeda"]); ?>
-                                · <?= escapeRiwayat($item["nama_kategori"]); ?>
-                                · <?= (int) $item["durasi_jam"]; ?> jam
+                                Â· <?= escapeRiwayat($item["nama_kategori"]); ?>
+                                Â· <?= (int) $item["durasi_jam"]; ?> jam
                             </span>
                         </div>
 
@@ -515,6 +515,10 @@ $stmt->close();
                             <?= rupiahRiwayat($booking["total_harga"]); ?>
                         </div>
                     </div>
+
+                    <a href="detail-riwayat.php?id_booking=<?= (int) $booking["id_booking"]; ?>" class="btn">
+                        Lihat Detail
+                    </a>
                 </div>
 
             </section>
@@ -534,7 +538,7 @@ $stmt->close();
 </main>
 
 <footer>
-    © 2026 SaVi Ride. Padang Bike Rental.
+    Â© 2026 SaVi Ride. Padang Bike Rental.
 </footer>
 
 </body>

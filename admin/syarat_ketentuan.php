@@ -1,4 +1,4 @@
-
+@'
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
@@ -9,13 +9,22 @@ $namaAdmin = $_SESSION["nama"] ?? "Administrator";
 
 $query = "
     SELECT
-        id_terms,
-        versi,
-        isi_ketentuan,
-        status,
-        tanggal_dibuat
-    FROM terms_versions
-    ORDER BY tanggal_dibuat DESC
+        tv.id_terms,
+        tv.versi,
+        tv.isi_ketentuan,
+        tv.status,
+        tv.tanggal_dibuat,
+        COUNT(bc.id_consent) AS jumlah_persetujuan
+    FROM terms_versions tv
+    LEFT JOIN booking_consents bc
+        ON bc.id_terms = tv.id_terms
+    GROUP BY
+        tv.id_terms,
+        tv.versi,
+        tv.isi_ketentuan,
+        tv.status,
+        tv.tanggal_dibuat
+    ORDER BY tv.tanggal_dibuat DESC
 ";
 
 $result = mysqli_query($conn, $query);
@@ -25,6 +34,25 @@ if (!$result) {
 }
 
 $totalKetentuan = mysqli_num_rows($result);
+
+$statusPesan = $_GET["status"] ?? "";
+
+$pesan = "";
+$jenisPesan = "success";
+
+switch ($statusPesan) {
+    case "tambah_berhasil":
+        $pesan = "Syarat dan ketentuan berhasil ditambahkan.";
+        break;
+
+    case "edit_berhasil":
+        $pesan = "Syarat dan ketentuan berhasil diperbarui.";
+        break;
+
+    case "hapus_berhasil":
+        $pesan = "Syarat dan ketentuan berhasil dihapus.";
+        break;
+}
 ?>
 
 <!DOCTYPE html>
@@ -81,18 +109,47 @@ $totalKetentuan = mysqli_num_rows($result);
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 11px 18px;
-            border-radius: 9px;
-            background: #3979cf;
-            color: white;
-            font-size: 13px;
+            padding: 9px 14px;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 11px;
             font-weight: 600;
             text-decoration: none;
+            cursor: pointer;
             transition: 0.2s;
+            white-space: nowrap;
         }
 
-        .btn:hover {
+        .btn-primary {
+            background: #3979cf;
+            color: white;
+            padding: 11px 18px;
+            font-size: 13px;
+        }
+
+        .btn-primary:hover {
             background: #245da9;
+        }
+
+        .btn-edit {
+            background: #eaf3ff;
+            color: #3979cf;
+        }
+
+        .btn-edit:hover {
+            background: #3979cf;
+            color: white;
+        }
+
+        .btn-delete {
+            background: #fff0f6;
+            color: #df6d9f;
+        }
+
+        .btn-delete:hover {
+            background: #df6d9f;
+            color: white;
         }
 
         .summary-card {
@@ -138,6 +195,20 @@ $totalKetentuan = mysqli_num_rows($result);
             margin-top: 4px;
         }
 
+        .alert {
+            padding: 13px 16px;
+            border-radius: 9px;
+            margin-bottom: 22px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .alert-success {
+            background: #eaf8f0;
+            color: #27764a;
+            border-left: 4px solid #45a875;
+        }
+
         .table-responsive {
             width: 100%;
             overflow-x: auto;
@@ -145,7 +216,7 @@ $totalKetentuan = mysqli_num_rows($result);
 
         table {
             width: 100%;
-            min-width: 750px;
+            min-width: 1000px;
             border-collapse: collapse;
         }
 
@@ -178,7 +249,7 @@ $totalKetentuan = mysqli_num_rows($result);
 
         .content-cell {
             min-width: 280px;
-            max-width: 450px;
+            max-width: 400px;
             line-height: 1.8;
             white-space: normal;
             overflow-wrap: anywhere;
@@ -188,15 +259,38 @@ $totalKetentuan = mysqli_num_rows($result);
             display: inline-block;
             padding: 6px 11px;
             border-radius: 20px;
-            background: #eaf3ff;
-            color: #3979cf;
             font-size: 11px;
             font-weight: 600;
             white-space: nowrap;
         }
 
+        .status-active {
+            background: #eaf8f0;
+            color: #278252;
+        }
+
+        .status-inactive {
+            background: #fff0f6;
+            color: #df6d9f;
+        }
+
         .date {
             white-space: nowrap;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .action-note {
+            display: block;
+            margin-top: 7px;
+            font-size: 10px;
+            color: #929eae;
+            max-width: 150px;
+            line-height: 1.5;
         }
 
         .empty {
@@ -224,6 +318,10 @@ $totalKetentuan = mysqli_num_rows($result);
             .table-card {
                 padding: 16px;
             }
+
+            .page-header .btn {
+                width: 100%;
+            }
         }
     </style>
 </head>
@@ -237,15 +335,21 @@ $totalKetentuan = mysqli_num_rows($result);
         <div>
             <h1>Syarat & Ketentuan</h1>
             <p>
-                Halo, <?= htmlspecialchars($namaAdmin); ?>.
+                Halo, <?= htmlspecialchars($namaAdmin, ENT_QUOTES, "UTF-8"); ?>.
                 Kelola ketentuan penggunaan layanan rental SaVi Ride.
             </p>
         </div>
 
-        <a href="tambah_syarat_ketentuan.php" class="btn">
+        <a href="tambah_syarat_ketentuan.php" class="btn btn-primary">
             + Tambah Ketentuan Baru
         </a>
     </div>
+
+    <?php if ($pesan !== ""): ?>
+        <div class="alert alert-success">
+            <?= htmlspecialchars($pesan, ENT_QUOTES, "UTF-8"); ?>
+        </div>
+    <?php endif; ?>
 
     <section class="summary-card">
         <div class="label">Total Versi Ketentuan</div>
@@ -253,6 +357,7 @@ $totalKetentuan = mysqli_num_rows($result);
     </section>
 
     <section class="table-card">
+
         <div class="table-header">
             <h2>Daftar Syarat dan Ketentuan</h2>
             <p>Riwayat versi ketentuan yang tersimpan dalam sistem.</p>
@@ -267,6 +372,7 @@ $totalKetentuan = mysqli_num_rows($result);
                         <th>Isi Ketentuan</th>
                         <th>Status</th>
                         <th>Tanggal Dibuat</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
 
@@ -275,32 +381,77 @@ $totalKetentuan = mysqli_num_rows($result);
                         <?php $no = 1; ?>
 
                         <?php while ($row = mysqli_fetch_assoc($result)): ?>
+                            <?php
+                                $idTerms = (int) $row["id_terms"];
+                                $isAktif = $row["status"] === "aktif";
+                                $sudahDisetujui = (int) $row["jumlah_persetujuan"] > 0;
+                            ?>
+
                             <tr>
                                 <td><?= $no++; ?></td>
 
                                 <td class="version">
-                                    <?= htmlspecialchars($row["versi"]); ?>
+                                    <?= htmlspecialchars($row["versi"], ENT_QUOTES, "UTF-8"); ?>
                                 </td>
 
                                 <td class="content-cell">
-                                    <?= nl2br(htmlspecialchars($row["isi_ketentuan"])); ?>
+                                    <?= nl2br(htmlspecialchars($row["isi_ketentuan"], ENT_QUOTES, "UTF-8")); ?>
                                 </td>
 
                                 <td>
-                                    <span class="status">
-                                        <?= htmlspecialchars($row["status"]); ?>
-                                    </span>
+                                    <?php if ($isAktif): ?>
+                                        <span class="status status-active">Aktif</span>
+                                    <?php else: ?>
+                                        <span class="status status-inactive">Tidak Aktif</span>
+                                    <?php endif; ?>
                                 </td>
 
                                 <td class="date">
-                                    <?= htmlspecialchars($row["tanggal_dibuat"]); ?>
+                                    <?= htmlspecialchars($row["tanggal_dibuat"], ENT_QUOTES, "UTF-8"); ?>
+                                </td>
+
+                                <td>
+                                    <div class="action-buttons">
+
+                                        <a
+                                            href="edit_syarat_ketentuan.php?id=<?= $idTerms; ?>"
+                                            class="btn btn-edit"
+                                        >
+                                            Edit
+                                        </a>
+
+                                        <?php if (!$isAktif && !$sudahDisetujui): ?>
+                                            <form
+                                                action="../actions/hapus_syarat_ketentuan.php"
+                                                method="POST"
+                                                onsubmit="return confirm('Yakin ingin menghapus ketentuan versi <?= htmlspecialchars($row["versi"], ENT_QUOTES, "UTF-8"); ?>?');"
+                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="id_terms"
+                                                    value="<?= $idTerms; ?>"
+                                                >
+
+                                                <button type="submit" class="btn btn-delete">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        <?php else: ?>
+                                            <span class="action-note">
+                                                <?= $isAktif
+                                                    ? "Ketentuan aktif tidak dapat dihapus."
+                                                    : "Memiliki riwayat persetujuan penyewa."; ?>
+                                            </span>
+                                        <?php endif; ?>
+
+                                    </div>
                                 </td>
                             </tr>
                         <?php endwhile; ?>
 
                     <?php else: ?>
                         <tr>
-                            <td colspan="5" class="empty">
+                            <td colspan="6" class="empty">
                                 Belum ada syarat dan ketentuan.
                             </td>
                         </tr>

@@ -1,12 +1,11 @@
-
-<?php
+﻿<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: ../admin/kategori_sepeda.php");
+    header("Location: ../admin/kategori.php");
     exit;
 }
 
@@ -14,14 +13,13 @@ $id_kategori = (int) ($_POST["id_kategori"] ?? 0);
 $nama_kategori = trim($_POST["nama_kategori"] ?? "");
 $deskripsi = trim($_POST["deskripsi"] ?? "");
 
-if ($id_kategori <= 0 || $nama_kategori === "") {
+if ($id_kategori <= 0 || $nama_kategori === "" || strlen($nama_kategori) > 100) {
     die("Data kategori tidak valid.");
 }
 
 mysqli_begin_transaction($conn);
 
 try {
-    // Pastikan kategori yang akan diedit tersedia
     $cek = mysqli_prepare(
         $conn,
         "SELECT id_kategori FROM bike_categories
@@ -38,7 +36,6 @@ try {
 
     mysqli_stmt_close($cek);
 
-    // Periksa nama kategori agar tidak sama dengan kategori lain
     $cekNama = mysqli_prepare(
         $conn,
         "SELECT id_kategori FROM bike_categories
@@ -56,7 +53,6 @@ try {
 
     mysqli_stmt_close($cekNama);
 
-    // Perbarui kategori
     $stmt = mysqli_prepare(
         $conn,
         "UPDATE bike_categories
@@ -72,8 +68,7 @@ try {
 
     mysqli_stmt_close($stmt);
 
-    // Catat aktivitas admin
-    $id_user = $_SESSION["id_user"];
+    $id_user = (int) ($_SESSION["id_user"] ?? 0);
     $aktivitas = "Mengubah kategori sepeda";
     $detail = "Admin mengubah kategori menjadi " . $nama_kategori;
 
@@ -93,11 +88,12 @@ try {
 
     mysqli_commit($conn);
 
-    header("Location: ../admin/kategori_sepeda.php?status=berhasil");
+    header("Location: ../admin/kategori.php?status=berhasil");
     exit;
 
 } catch (Throwable $e) {
     mysqli_rollback($conn);
-    die("Gagal mengubah kategori: " . htmlspecialchars($e->getMessage()));
+    die("Gagal mengubah kategori: " .
+        htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8"));
 }
 ?>

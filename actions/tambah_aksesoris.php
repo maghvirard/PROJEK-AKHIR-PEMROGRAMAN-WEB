@@ -13,52 +13,92 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 $nama = trim($_POST["nama_aksesoris"] ?? "");
 $deskripsi = trim($_POST["deskripsi"] ?? "");
 $harga = (float) ($_POST["harga"] ?? 0);
-$stok = (int) ($_POST["stok"] ?? 0);
+$stok = filter_var($_POST["stok"] ?? null, FILTER_VALIDATE_INT);
 
-if ($nama === "" || $harga < 0 || $stok < 0) {
+if (
+    $nama === "" ||
+    mb_strlen($nama) > 100 ||
+    !is_numeric($_POST["harga"] ?? null) ||
+    $harga < 0 ||
+    $stok === false ||
+    $stok === null ||
+    $stok < 0
+) {
     die("Data aksesoris tidak valid.");
 }
 
-$query = "
-    INSERT INTO accessories
-    (nama_aksesori, deskripsi, harga_sewa, stok, stok_tersedia, status)
-    VALUES (?, ?, ?, ?, ?, 'tersedia')
-";
+mysqli_begin_transaction($conn);
 
-$stmt = mysqli_prepare($conn, $query);
+try {
+    $query = "
+        INSERT INTO accessories
+        (
+            nama_aksesori,
+            deskripsi,
+            harga_sewa,
+            stok,
+            stok_tersedia,
+            status
+        )
+        VALUES (?, ?, ?, ?, ?, 'tersedia')
+    ";
 
-if (!$stmt) {
-    die("Gagal menyiapkan query: " . mysqli_error($conn));
-}
+    $stmt = mysqli_prepare($conn, $query);
 
-mysqli_stmt_bind_param(
-    $stmt,
-    "ssdii",
-    $nama,
-    $deskripsi,
-    $harga,
-    $stok,
-    $stok
-);
+    if (!$stmt) {
+        throw new Exception(mysqli_error($conn));
+    }
 
-if (mysqli_stmt_execute($stmt)) {
-    $id_user = $_SESSION["id_user"];
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ssdii",
+        $nama,
+        $deskripsi,
+        $harga,
+        $stok,
+        $stok
+    );
+
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception(mysqli_stmt_error($stmt));
+    }
+
+    mysqli_stmt_close($stmt);
+
+    $id_user = (int) $_SESSION["id_user"];
     $aktivitas = "Menambahkan aksesoris";
     $detail = "Aksesoris: " . $nama;
 
     $log = mysqli_prepare(
         $conn,
-        "INSERT INTO activity_logs (id_user, aktivitas, detail) VALUES (?, ?, ?)"
+        "INSERT INTO activity_logs (id_user, aktivitas, detail)
+         VALUES (?, ?, ?)"
     );
 
-    if ($log) {
-        mysqli_stmt_bind_param($log, "iss", $id_user, $aktivitas, $detail);
-        mysqli_stmt_execute($log);
-        mysqli_stmt_close($log);
+    if (!$log) {
+        throw new Exception(mysqli_error($conn));
     }
+
+    mysqli_stmt_bind_param(
+        $log,
+        "iss",
+        $id_user,
+        $aktivitas,
+        $detail
+    );
+
+    if (!mysqli_stmt_execute($log)) {
+        throw new Exception(mysqli_stmt_error($log));
+    }
+
+    mysqli_stmt_close($log);
+
+    mysqli_commit($conn);
 
     header("Location: ../admin/aksesoris.php?status=tambah_berhasil");
     exit;
-}
 
-die("Gagal menambahkan aksesoris: " . mysqli_stmt_error($stmt));
+} catch (Throwable $e) {
+    mysqli_rollback($conn);
+    die("Gagal menambahkan aksesoris: " . htmlspecialchars($e->getMessage()));
+}

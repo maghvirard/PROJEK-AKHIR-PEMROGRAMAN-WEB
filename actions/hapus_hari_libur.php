@@ -16,36 +16,65 @@ if ($id <= 0) {
     die("ID hari libur tidak valid.");
 }
 
-// Ambil data sebelum dihapus
-$stmt = mysqli_prepare(
-    $conn,
-    "SELECT tanggal, alasan FROM closed_dates WHERE id_libur = ?"
-);
+$idAdmin = (int) ($_SESSION["id_user"] ?? 0);
 
-mysqli_stmt_bind_param($stmt, "i", $id);
-mysqli_stmt_execute($stmt);
-
-$result = mysqli_stmt_get_result($stmt);
-$libur = mysqli_fetch_assoc($result);
-mysqli_stmt_close($stmt);
-
-if (!$libur) {
-    die("Data hari libur tidak ditemukan.");
+if ($idAdmin <= 0) {
+    die("Sesi administrator tidak valid.");
 }
 
-// Hapus data
-$hapus = mysqli_prepare(
-    $conn,
-    "DELETE FROM closed_dates WHERE id_libur = ?"
-);
+mysqli_begin_transaction($conn);
 
-mysqli_stmt_bind_param($hapus, "i", $id);
+try {
+    // Ambil data hari libur
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT tanggal, alasan
+         FROM closed_dates
+         WHERE id_libur = ?
+         FOR UPDATE"
+    );
 
-if (mysqli_stmt_execute($hapus)) {
+    if (!$stmt) {
+        throw new Exception("Gagal mengambil data hari libur.");
+    }
 
-    $id_admin = $_SESSION["id_user"];
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal membaca data hari libur.");
+    }
+
+    $result = mysqli_stmt_get_result($stmt);
+    $libur = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+
+    if (!$libur) {
+        throw new Exception("Data hari libur tidak ditemukan.");
+    }
+
+    // Hapus data hari libur
+    $hapus = mysqli_prepare(
+        $conn,
+        "DELETE FROM closed_dates WHERE id_libur = ?"
+    );
+
+    if (!$hapus) {
+        throw new Exception("Gagal menyiapkan penghapusan hari libur.");
+    }
+
+    mysqli_stmt_bind_param($hapus, "i", $id);
+
+    if (!mysqli_stmt_execute($hapus)) {
+        throw new Exception("Gagal menghapus hari libur.");
+    }
+
+    mysqli_stmt_close($hapus);
+
+    // Catat aktivitas admin
     $aktivitas = "Menghapus hari libur";
-    $detail = "Tanggal: " . $libur["tanggal"];
+    $detail = "Tanggal: " . $libur["tanggal"]
+        . ", Alasan: " . $libur["alasan"];
 
     $log = mysqli_prepare(
         $conn,
@@ -53,17 +82,36 @@ if (mysqli_stmt_execute($hapus)) {
          VALUES (?, ?, ?)"
     );
 
-    if ($log) {
-        mysqli_stmt_bind_param($log, "iss", $id_admin, $aktivitas, $detail);
-        mysqli_stmt_execute($log);
-        mysqli_stmt_close($log);
+    if (!$log) {
+        throw new Exception("Gagal menyiapkan log aktivitas.");
     }
+
+    mysqli_stmt_bind_param(
+        $log,
+        "iss",
+        $idAdmin,
+        $aktivitas,
+        $detail
+    );
+
+    if (!mysqli_stmt_execute($log)) {
+        throw new Exception("Gagal mencatat aktivitas admin.");
+    }
+
+    mysqli_stmt_close($log);
+
+    mysqli_commit($conn);
 
     header("Location: ../admin/hari_libur.php?status=hapus_berhasil");
     exit;
 
-} else {
-    die("Gagal menghapus hari libur: " . mysqli_error($conn));
-}
+} catch (Exception $e) {
+    mysqli_rollback($conn);
 
-mysqli_stmt_close($hapus);
+    die(htmlspecialchars(
+        $e->getMessage(),
+        ENT_QUOTES,
+        "UTF-8"
+    ));
+}
+?>

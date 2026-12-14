@@ -1,11 +1,12 @@
-
-<?php
+﻿<?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
 
 $namaAdmin = $_SESSION["nama"] ?? "Administrator";
+$tokenCSRF = buatTokenCSRF();
 
 $query = "
     SELECT
@@ -23,17 +24,18 @@ $query = "
         b.total_deposit,
         b.batas_pembayaran,
         b.status AS status_booking,
-        u.nama AS nama_penyewa
+        b.nama_penyewa,
+        b.no_hp_penyewa
     FROM payments p
     JOIN bookings b ON p.id_booking = b.id_booking
-    JOIN users u ON b.id_user = u.id_user
+
     ORDER BY p.created_at DESC
 ";
 
 $result = mysqli_query($conn, $query);
 
 if (!$result) {
-    die("Gagal mengambil data: " . mysqli_error($conn));
+    die("Gagal mengambil data pembayaran.");
 }
 
 function rupiahAdmin($angka) {
@@ -41,6 +43,7 @@ function rupiahAdmin($angka) {
 }
 
 $totalPembayaran = mysqli_num_rows($result);
+$statusHalaman = $_GET["status"] ?? "";
 ?>
 
 <!DOCTYPE html>
@@ -284,6 +287,12 @@ $totalPembayaran = mysqli_num_rows($result);
             border: 1px solid #c8ecd6;
         }
 
+        .alert-error {
+            background: #fff0f3;
+            color: #c84f60;
+            border: 1px solid #f4cbd3;
+        }
+
         @media (max-width: 900px) {
             .main-content {
                 margin-left: 0;
@@ -316,15 +325,19 @@ $totalPembayaran = mysqli_num_rows($result);
         <div>
             <h1>Kelola Pembayaran</h1>
             <p>
-                Halo, <?= htmlspecialchars($namaAdmin); ?>.
+                Halo, <?= htmlspecialchars($namaAdmin, ENT_QUOTES, "UTF-8"); ?>.
                 Periksa dan kelola pembayaran penyewaan sepeda SaVi Ride.
             </p>
         </div>
     </div>
 
-    <?php if (($_GET["status"] ?? "") === "berhasil"): ?>
+    <?php if ($statusHalaman === "berhasil"): ?>
         <div class="alert alert-success">
             Pembayaran berhasil diproses.
+        </div>
+    <?php elseif ($statusHalaman === "gagal"): ?>
+        <div class="alert alert-error">
+            Pembayaran gagal diproses. Periksa kembali data transaksi.
         </div>
     <?php endif; ?>
 
@@ -349,6 +362,7 @@ $totalPembayaran = mysqli_num_rows($result);
                         <th>No</th>
                         <th>Kode Booking</th>
                         <th>Nama Penyewa</th>
+                        <th>No. HP</th>
                         <th>Metode</th>
                         <th>Kode Referensi</th>
                         <th>Total Tagihan</th>
@@ -363,15 +377,12 @@ $totalPembayaran = mysqli_num_rows($result);
                 </thead>
 
                 <tbody>
-
                 <?php if ($totalPembayaran > 0): ?>
-
                     <?php $no = 1; ?>
 
                     <?php while ($payment = mysqli_fetch_assoc($result)): ?>
-
                         <?php
-                        $total_tagihan =
+                        $totalTagihan =
                             (float)$payment["total_harga"] +
                             (float)$payment["total_deposit"];
 
@@ -381,21 +392,9 @@ $totalPembayaran = mysqli_num_rows($result);
 
                         if ($statusPembayaran === "menunggu") {
                             $badgeClass = "badge-menunggu";
-                        } elseif (
-                            in_array(
-                                $statusPembayaran,
-                                ["berhasil", "disetujui", "lunas"],
-                                true
-                            )
-                        ) {
+                        } elseif ($statusPembayaran === "berhasil") {
                             $badgeClass = "badge-berhasil";
-                        } elseif (
-                            in_array(
-                                $statusPembayaran,
-                                ["ditolak", "gagal"],
-                                true
-                            )
-                        ) {
+                        } elseif ($statusPembayaran === "gagal") {
                             $badgeClass = "badge-ditolak";
                         } else {
                             $badgeClass = "badge-lain";
@@ -406,23 +405,27 @@ $totalPembayaran = mysqli_num_rows($result);
                             <td><?= $no++; ?></td>
 
                             <td class="booking-code">
-                                <?= htmlspecialchars($payment["kode_booking"]); ?>
+                                <?= htmlspecialchars($payment["kode_booking"], ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["nama_penyewa"]); ?>
+                                <?= htmlspecialchars($payment["nama_penyewa"], ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["metode_pembayaran"]); ?>
+                                <?= htmlspecialchars($payment["no_hp_penyewa"], ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["kode_referensi"] ?? "-"); ?>
+                                <?= htmlspecialchars($payment["metode_pembayaran"], ENT_QUOTES, "UTF-8"); ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($payment["kode_referensi"] ?? "-", ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td class="amount">
-                                <?= rupiahAdmin($total_tagihan); ?>
+                                <?= rupiahAdmin($totalTagihan); ?>
                             </td>
 
                             <td class="amount">
@@ -431,7 +434,6 @@ $totalPembayaran = mysqli_num_rows($result);
 
                             <td>
                                 <?php if (!empty($payment["bukti_pembayaran"])): ?>
-
                                     <a
                                         class="bukti"
                                         href="../uploads/bukti_pembayaran/<?= rawurlencode(basename($payment["bukti_pembayaran"])); ?>"
@@ -440,49 +442,49 @@ $totalPembayaran = mysqli_num_rows($result);
                                     >
                                         Lihat Bukti
                                     </a>
-
                                 <?php else: ?>
-
                                     <span class="no-bukti">Tidak ada</span>
-
                                 <?php endif; ?>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["batas_pembayaran"] ?? "-"); ?>
+                                <?= htmlspecialchars($payment["batas_pembayaran"] ?? "-", ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["created_at"] ?? "-"); ?>
+                                <?= htmlspecialchars($payment["created_at"] ?? "-", ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td>
                                 <span class="badge <?= $badgeClass; ?>">
-                                    <?= htmlspecialchars($payment["status_pembayaran"]); ?>
+                                    <?= htmlspecialchars($statusPembayaran, ENT_QUOTES, "UTF-8"); ?>
                                 </span>
                             </td>
 
                             <td>
-                                <?= htmlspecialchars($payment["status_booking"]); ?>
+                                <?= htmlspecialchars($payment["status_booking"], ENT_QUOTES, "UTF-8"); ?>
                             </td>
 
                             <td class="aksi">
-
                                 <?php if (
-                                    $payment["status_pembayaran"] === "menunggu" &&
+                                    $statusPembayaran === "menunggu" &&
                                     $payment["status_booking"] === "menunggu_pembayaran"
                                 ): ?>
-
                                     <form
                                         action="../actions/proses_pembayaran.php"
                                         method="POST"
                                         onsubmit="return confirm('Proses pembayaran ini?');"
                                     >
-
                                         <input
                                             type="hidden"
                                             name="id_payment"
                                             value="<?= (int)$payment["id_payment"]; ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= htmlspecialchars($tokenCSRF, ENT_QUOTES, "UTF-8"); ?>"
                                         >
 
                                         <button
@@ -502,30 +504,21 @@ $totalPembayaran = mysqli_num_rows($result);
                                         >
                                             Tolak
                                         </button>
-
                                     </form>
-
                                 <?php else: ?>
-
                                     <span class="no-action">Tidak ada aksi</span>
-
                                 <?php endif; ?>
-
                             </td>
                         </tr>
-
                     <?php endwhile; ?>
 
                 <?php else: ?>
-
                     <tr>
-                        <td colspan="13" class="empty">
+                        <td colspan="14" class="empty">
                             Belum ada data pembayaran.
                         </td>
                     </tr>
-
                 <?php endif; ?>
-
                 </tbody>
             </table>
         </div>
@@ -540,3 +533,5 @@ $totalPembayaran = mysqli_num_rows($result);
 <?php
 mysqli_free_result($result);
 ?>
+
+

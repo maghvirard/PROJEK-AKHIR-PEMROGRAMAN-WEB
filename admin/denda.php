@@ -1,9 +1,12 @@
 
 <?php
 require_once "../includes/auth.php";
+require_once "../includes/csrf.php";
 require_once "../config/database.php";
 
 wajibRole("admin");
+$tokenCSRF = buatTokenCSRF();
+$statusHalaman = $_GET["status"] ?? "";
 
 // Mengambil seluruh data denda
 $query = "
@@ -167,6 +170,9 @@ mysqli_data_seek($result, 0);
             background: #dceaff;
         }
 
+        .alert { padding: 13px 16px; border-radius: 9px; margin-bottom: 20px; font-size: 12px; font-weight: 500; }
+        .alert-success { background: #e8f8f1; color: #258a65; border: 1px solid #c8ebdc; }
+        .alert-error { background: #fff0f0; color: #c34c58; border: 1px solid #f3d0d3; }
         .summary-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -400,7 +406,8 @@ mysqli_data_seek($result, 0);
         }
 
         @media (max-width: 1100px) {
-            .summary-grid {
+
+        .summary-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
@@ -417,7 +424,7 @@ mysqli_data_seek($result, 0);
                 padding: 16px;
             }
 
-            .summary-grid {
+        .summary-grid {
                 grid-template-columns: 1fr 1fr;
                 gap: 10px;
             }
@@ -446,6 +453,11 @@ mysqli_data_seek($result, 0);
 <?php require_once "../includes/sidebar_admin.php"; ?>
 
 <main class="main-content">
+    <?php if ($statusHalaman === "berhasil"): ?>
+        <div class="alert alert-success">Data denda berhasil diproses.</div>
+    <?php elseif ($statusHalaman === "gagal"): ?>
+        <div class="alert alert-error">Proses denda gagal. Silakan periksa kembali.</div>
+    <?php endif; ?>
 
     <div class="page-header">
         <div>
@@ -540,6 +552,7 @@ mysqli_data_seek($result, 0);
                                         method="POST"
                                         onsubmit="return confirm('Simpan denda kerusakan ini?')"
                                     >
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tokenCSRF); ?>">
                                         <input
                                             type="hidden"
                                             name="id_return"
@@ -676,6 +689,7 @@ mysqli_data_seek($result, 0);
                                             method="POST"
                                             onsubmit="return confirm('Verifikasi pembayaran denda ini?')"
                                         >
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tokenCSRF); ?>">
                                             <input
                                                 type="hidden"
                                                 name="id_denda"
@@ -722,3 +736,6 @@ mysqli_data_seek($result, 0);
 
 </body>
 </html>
+
+
+

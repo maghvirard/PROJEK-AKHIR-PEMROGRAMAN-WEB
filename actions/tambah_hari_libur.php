@@ -10,47 +10,70 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
-$tanggal = $_POST["tanggal"] ?? "";
+$tanggal = trim($_POST["tanggal"] ?? "");
 $alasan = trim($_POST["alasan"] ?? "");
 
-$format_tanggal = DateTime::createFromFormat("Y-m-d", $tanggal);
+$formatTanggal = DateTime::createFromFormat("!Y-m-d", $tanggal);
 
 if (
-    !$format_tanggal ||
-    $format_tanggal->format("Y-m-d") !== $tanggal ||
-    $alasan === ""
+    !$formatTanggal ||
+    $formatTanggal->format("Y-m-d") !== $tanggal ||
+    $alasan === "" ||
+    strlen($alasan) > 1000
 ) {
     die("Tanggal atau alasan hari libur tidak valid.");
 }
 
-// Periksa apakah tanggal sudah terdaftar
-$cek = mysqli_prepare(
-    $conn,
-    "SELECT id_libur FROM closed_dates WHERE tanggal = ?"
-);
+$idAdmin = (int) ($_SESSION["id_user"] ?? 0);
 
-mysqli_stmt_bind_param($cek, "s", $tanggal);
-mysqli_stmt_execute($cek);
-
-$hasil = mysqli_stmt_get_result($cek);
-
-if (mysqli_num_rows($hasil) > 0) {
-    die("Tanggal tersebut sudah terdaftar sebagai hari libur.");
+if ($idAdmin <= 0) {
+    die("Sesi administrator tidak valid.");
 }
 
-mysqli_stmt_close($cek);
+mysqli_begin_transaction($conn);
 
-// Simpan hari libur
-$stmt = mysqli_prepare(
-    $conn,
-    "INSERT INTO closed_dates (tanggal, alasan) VALUES (?, ?)"
-);
+try {
+    $cek = mysqli_prepare(
+        $conn,
+        "SELECT id_libur FROM closed_dates WHERE tanggal = ? FOR UPDATE"
+    );
 
-mysqli_stmt_bind_param($stmt, "ss", $tanggal, $alasan);
+    if (!$cek) {
+        throw new Exception("Gagal memeriksa tanggal hari libur.");
+    }
 
-if (mysqli_stmt_execute($stmt)) {
+    mysqli_stmt_bind_param($cek, "s", $tanggal);
 
-    $id_admin = $_SESSION["id_user"];
+    if (!mysqli_stmt_execute($cek)) {
+        throw new Exception("Gagal memeriksa tanggal hari libur.");
+    }
+
+    $hasil = mysqli_stmt_get_result($cek);
+    $sudahAda = mysqli_num_rows($hasil) > 0;
+
+    mysqli_stmt_close($cek);
+
+    if ($sudahAda) {
+        throw new Exception("Tanggal tersebut sudah terdaftar sebagai hari libur.");
+    }
+
+    $stmt = mysqli_prepare(
+        $conn,
+        "INSERT INTO closed_dates (tanggal, alasan) VALUES (?, ?)"
+    );
+
+    if (!$stmt) {
+        throw new Exception("Gagal menyiapkan penyimpanan hari libur.");
+    }
+
+    mysqli_stmt_bind_param($stmt, "ss", $tanggal, $alasan);
+
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal menyimpan hari libur.");
+    }
+
+    mysqli_stmt_close($stmt);
+
     $aktivitas = "Menambahkan hari libur";
     $detail = "Tanggal: " . $tanggal . ", Alasan: " . $alasan;
 
@@ -60,17 +83,24 @@ if (mysqli_stmt_execute($stmt)) {
          VALUES (?, ?, ?)"
     );
 
-    if ($log) {
-        mysqli_stmt_bind_param($log, "iss", $id_admin, $aktivitas, $detail);
-        mysqli_stmt_execute($log);
-        mysqli_stmt_close($log);
+    if (!$log) {
+        throw new Exception("Gagal menyiapkan log aktivitas.");
     }
+
+    mysqli_stmt_bind_param($log, "iss", $idAdmin, $aktivitas, $detail);
+
+    if (!mysqli_stmt_execute($log)) {
+        throw new Exception("Gagal mencatat aktivitas admin.");
+    }
+
+    mysqli_stmt_close($log);
+
+    mysqli_commit($conn);
 
     header("Location: ../admin/hari_libur.php?status=tambah_berhasil");
     exit;
 
-} else {
-    die("Gagal menambahkan hari libur: " . mysqli_error($conn));
+} catch (Exception $e) {
+    mysqli_rollback($conn);
+    die(htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8"));
 }
-
-mysqli_stmt_close($stmt);

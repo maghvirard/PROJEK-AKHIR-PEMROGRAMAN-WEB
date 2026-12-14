@@ -1,4 +1,4 @@
-
+﻿
 <?php
 session_start();
 require_once __DIR__ . '/../config/database.php';
@@ -28,7 +28,14 @@ $sqlBooking = "
         total_harga,
         total_deposit,
         status,
-        tanggal_pesan
+        tanggal_pesan,
+        (
+            SELECT p.status
+            FROM payments p
+            WHERE p.id_booking = bookings.id_booking
+            ORDER BY p.id_payment DESC
+            LIMIT 1
+        ) AS status_pembayaran
     FROM bookings
     WHERE id_booking = ?
       AND id_user = ?
@@ -251,17 +258,24 @@ body{font-family:Poppins,sans-serif;background:#f4f8ff;color:#293b59;padding:30p
         </div>
     </div>
 
+    <?php if (($booking["status_pembayaran"] ?? "") === "berhasil"): ?>
     <div class="card qr-area">
         <h2 class="section-title">QR Code Pemesanan</h2>
-
         <div id="qrcode"></div>
-
         <p>Gunakan kode booking ini sebagai identitas pemesanan.</p>
-
         <p class="note">
             QR Code ini bukan QRIS dan bukan bukti pembayaran.
         </p>
     </div>
+    <?php else: ?>
+    <div class="card qr-area">
+        <h2 class="section-title">QR Code Pemesanan</h2>
+        <p class="note">
+            QR Code belum tersedia. Silakan selesaikan pembayaran
+            dan tunggu verifikasi admin.
+        </p>
+    </div>
+    <?php endif; ?>
 
     <div class="actions">
         <a href="riwayat.php" class="btn btn-primary">
@@ -275,8 +289,8 @@ body{font-family:Poppins,sans-serif;background:#f4f8ff;color:#293b59;padding:30p
 
 </div>
 
+<?php if (($booking["status_pembayaran"] ?? "") === "berhasil"): ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
 <script>
 new QRCode(document.getElementById("qrcode"), {
     text: <?= json_encode("SaVi Ride | Booking: " . $kodeBooking) ?>,
@@ -287,6 +301,7 @@ new QRCode(document.getElementById("qrcode"), {
     correctLevel: QRCode.CorrectLevel.H
 });
 </script>
+<?php endif; ?>
 
 </body>
 </html>
@@ -294,3 +309,4 @@ new QRCode(document.getElementById("qrcode"), {
 <?php
 mysqli_stmt_close($stmtItems);
 ?>
+

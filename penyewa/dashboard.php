@@ -1,4 +1,4 @@
-
+﻿
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
@@ -306,11 +306,10 @@ $email = $_SESSION["email"] ?? "";
 
     </section>
 
-    <section class="menu-grid">
+        <section class="menu-grid">
 
-        <a href="../sepeda.php" class="menu-card">
-
-            <div class="menu-icon">🚲</div>
+        <a href="daftar_sepeda.php" class="menu-card">
+            <div class="menu-icon">&#128690;</div>
 
             <h3>Katalog Sepeda</h3>
 
@@ -323,8 +322,7 @@ $email = $_SESSION["email"] ?? "";
 
         <a href="riwayat.php" class="menu-card">
 
-            <div class="menu-icon">📋</div>
-
+            <div class="menu-icon">&#128203;</div>
             <h3>Riwayat Penyewaan</h3>
 
             <p>
@@ -335,8 +333,7 @@ $email = $_SESSION["email"] ?? "";
 
         <a href="profil.php" class="menu-card">
 
-            <div class="menu-icon">👤</div>
-
+            <div class="menu-icon">&#128100;</div>
             <h3>Profil Saya</h3>
 
             <p>
@@ -375,8 +372,12 @@ $email = $_SESSION["email"] ?? "";
 </main>
 
 <footer>
-    © 2026 SaVi Ride · Padang Bike Rental
+    &copy; 2026 SaVi Ride &middot; Padang Bike Rental
 </footer>
 
 </body>
 </html>
+
+
+
+
