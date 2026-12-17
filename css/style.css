@@ -1,685 +1,1945 @@
-/* SaVi Ride — homepage stylesheet */
+﻿
+/* ===================================
+   SAVI RIDE
+   BLUE & PINK THEME
+=================================== */
+
 :root {
-    --ink: #244a78;
-    --muted: #8492a6;
-    --blue: #eaf1ff;
-    --blue-deep: #3f7fd0;
-    --pink: #fff0f5;
-    --cream: #f4f7ff;
-    --line: #e5ebf5;
-    --white: #fff;
-    --serif: "Poppins", Arial, sans-serif;
+    --blue: #3979cf;
+    --blue-dark: #245da9;
+    --blue-light: #eaf3ff;
+
+    --pink: #ef8eb8;
+    --pink-dark: #df6d9f;
+    --pink-light: #fff0f6;
+
+    --white: #ffffff;
+    --background: #f9fbff;
+
+    --dark: #26334a;
+    --text: #68758a;
+    --border: #e8edf5;
+
+    --heading: "Poppins", sans-serif;
+    --body: "Poppins", sans-serif;
 }
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
+
+* {
     margin: 0;
-    color: var(--ink);
-    background: #f4f7ff;
-    font-family: "Poppins", Arial, sans-serif;
-    font-size: 15px;
-    line-height: 1.65;
-}
-img { display: block; width: 100%; }
-a { color: inherit; text-decoration: none; }
-.site-header {
-    position: relative;
-    z-index: 10;
-    background: #ffffff;
-    border-bottom: 1px solid #e6edf8;
-}
-.nav-wrap {
-    width: min(1240px, calc(100% - 64px));
-    min-height: 86px;
-    margin: auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 28px;
-}
-.brand { display: inline-flex; align-items: center; gap: 11px; flex-shrink: 0; }
-.brand-mark {
-    width: 39px; height: 39px; display: grid; place-items: center;
-    color: white; background: #3f7fd0; border-radius: 50%;
-    font-family: "Poppins", Arial, sans-serif; font-size: 23px; font-weight: 700;
-}
-.brand-copy { display: grid; line-height: 1.15; }
-.brand-copy strong { font-family: "Poppins", Arial, sans-serif; font-size: 18px; letter-spacing: -.7px; }
-.brand-copy small { margin-top: 4px; font-size: 8px; letter-spacing: 1.8px; color: var(--muted); font-weight: 700; }
-.main-nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 38px); margin-left: auto; }
-.main-nav a, .login-link { color: #61738d; font-size: 13px; font-weight: 600; transition: color .2s; }
-.main-nav a:hover, .main-nav a.active, .login-link:hover { color: var(--blue-deep); }
-.nav-actions { display: flex; align-items: center; gap: 22px; }
-.button {
-    display: inline-flex; align-items: center; justify-content: center; gap: 18px;
-    min-height: 52px; padding: 0 23px; border: 1px solid var(--blue-deep);
-    background: #3f7fd0; color: white; font-size: 13px; font-weight: 700;
-    transition: transform .2s, background .2s;
-}
-.button:hover { transform: translateY(-2px); background: #326fbd; }
-.button-small { min-height: 42px; padding: 0 17px; font-size: 12px; }
-.button span, .text-link span { font-size: 17px; }
-.nav-toggle, .menu-button { display: none; }
-
-.hero {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(115deg, #edf4ff 0%, #f4f7ff 58%, #fff0f5 100%);
-    padding: 78px 0 72px;
-}
-.hero-inner {
-    width: min(1240px, calc(100% - 64px));
-    min-height: 520px;
-    margin: auto;
-    display: grid;
-    grid-template-columns: .94fr 1.06fr;
-    align-items: center;
-    gap: clamp(40px, 7vw, 94px);
-}
-.hero-copy { max-width: 540px; padding: 20px 0 12px; }
-.eyebrow {
-    margin: 0 0 22px; color: #3f7fd0; font-size: 10px;
-    font-weight: 800; letter-spacing: 2.1px;
-}
-.eyebrow > span:first-child:not(:last-child) { }
-.hero-copy .eyebrow::before {
-    content: ""; display: inline-block; width: 24px; height: 1px;
-    margin: 0 10px 3px 0; background: var(--blue-deep);
-}
-.hero h1, .section-heading h2, .about-copy h2, .cta-content h2, .contact-heading h2 {
-    margin: 0; font-family: "Poppins", Arial, sans-serif; font-size: clamp(38px, 4.5vw, 62px);
-    line-height: 1.12; letter-spacing: -2.8px; font-weight: 800;
-}
-h1 em, h2 em { color: #3f7fd0; font-family: "Poppins", Arial, sans-serif; font-weight: 400; letter-spacing: -1.5px; }
-.hero-description { max-width: 470px; margin: 24px 0 28px; color: #8492a6; font-size: 15px; line-height: 1.9; }
-.hero-actions { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
-.text-link { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 800; }
-.text-link:hover { color: #3f7fd0; }
-.hero-steps { display: flex; gap: clamp(18px, 3vw, 36px); margin-top: 58px; padding-top: 20px; border-top: 1px solid rgba(23,44,64,.16); }
-.hero-steps div { display: grid; gap: 4px; }
-.hero-steps b { color: #6d91c5; font-size: 10px; letter-spacing: 1px; }
-.hero-steps span { font-size: 11px; font-weight: 700; }
-.hero-visual { position: relative; min-width: 0; padding: 0 20px 35px 0; }
-.hero-photo { height: 470px; overflow: hidden; background: #d8e0e0; }
-.hero-photo img { height: 100%; object-fit: cover; object-position: center; }
-.photo-caption {
-    position: absolute; left: -32px; bottom: 4px; display: flex; align-items: center;
-    gap: 13px; padding: 17px 22px; min-width: 225px; background: white;
-    box-shadow: 0 14px 40px rgba(23,44,64,.12);
-}
-.caption-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff0f5; color: #d96f98; font-size: 18px; }
-.photo-caption span:last-child { display: grid; line-height: 1.35; }
-.photo-caption strong { font-size: 12px; }
-.photo-caption small { color: var(--muted); font-size: 10px; }
-.photo-index { position: absolute; right: 0; top: 17px; writing-mode: vertical-rl; font-size: 9px; font-weight: 800; letter-spacing: 2px; }
-.photo-index span { color: #a8bde0; padding: 7px 0; }
-.scroll-cue {
-    position: absolute; bottom: 20px; left: max(32px, calc((100% - 1240px) / 2));
-    color: #8492a6; font-size: 9px; font-weight: 800; letter-spacing: 1.7px;
-}
-.scroll-cue span { margin-left: 12px; font-size: 15px; }
-
-.section-shell { width: min(1240px, calc(100% - 64px)); margin-left: auto; margin-right: auto; }
-.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-top: 34px; padding-bottom: 110px; }
-.feature-card {
-    position: relative; min-height: 145px; padding: 22px 24px; display: flex;
-    align-items: flex-start; gap: 18px; background: white; border: 1px solid var(--line);
-}
-.feature-number { color: #6d91c5; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-.feature-card h2 { margin: 0 0 7px; font-family: "Poppins", Arial, sans-serif; font-size: 17px; letter-spacing: -.4px; }
-.feature-card p { max-width: 220px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
-.feature-arrow { position: absolute; top: 20px; right: 22px; color: #6d91c5; font-size: 18px; }
-
-.about { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(48px, 8vw, 110px); padding-bottom: 130px; }
-.about-image-wrap { position: relative; min-width: 0; }
-.about-image-wrap img { height: 500px; object-fit: cover; }
-.image-stamp {
-    position: absolute; right: -22px; bottom: 28px; padding: 18px 22px;
-    background: #fff0f5; color: #d96f98; font-size: 9px; font-weight: 800; line-height: 1.5; letter-spacing: 1.5px;
-}
-.about-copy { max-width: 500px; }
-.about-copy .eyebrow, .contact-heading .eyebrow { margin-bottom: 30px; }
-.section-kicker { margin: 0 0 13px; color: #6d91c5; font-size: 9px; font-weight: 800; letter-spacing: 2px; }
-.about-copy h2, .section-heading h2, .contact-heading h2 { font-size: clamp(34px, 4vw, 50px); }
-.about-copy > p:not(.eyebrow):not(.section-kicker) { margin: 20px 0; color: var(--muted); font-size: 13px; line-height: 1.95; }
-.dark-link { margin-top: 12px; color: var(--ink); border-bottom: 1px solid #aab8bd; padding-bottom: 7px; }
-
-.bike-section { padding: 100px 0 94px; background: #edf3ff; }
-.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 40px; margin-bottom: 42px; }
-.section-heading .eyebrow { margin-bottom: 25px; }
-.section-heading > p { max-width: 390px; margin: 0 0 7px; color: var(--muted); font-size: 13px; line-height: 1.9; }
-.bike-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.bike-card { min-width: 0; background: white; transition: transform .25s, box-shadow .25s; }
-.bike-card:hover { transform: translateY(-5px); box-shadow: 0 16px 35px rgba(23,44,64,.09); }
-.bike-photo { position: relative; height: 285px; overflow: hidden; background: #e7efff; }
-.bike-photo img { height: 100%; object-fit: cover; transition: transform .5s; }
-.bike-card:hover .bike-photo img { transform: scale(1.04); }
-.bike-count { position: absolute; top: 17px; left: 17px; padding: 7px 10px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 9px; font-weight: 800; letter-spacing: 1px; }
-.card-arrow { position: absolute; right: 15px; bottom: 15px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: white; font-size: 18px; }
-.bike-meta { padding: 20px 22px 22px; }
-.bike-meta span { color: #6d91c5; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; }
-.bike-meta h3 { margin: 5px 0 0; font-family: "Poppins", Arial, sans-serif; font-size: 21px; letter-spacing: -.6px; }
-.bike-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 28px; }
-.bike-footer > span { color: #8492a6; font-size: 9px; font-weight: 800; letter-spacing: 1.4px; }
-.bike-footer .dark-link { margin: 0; }
-
-.cta-section {
-    position: relative; display: flex; align-items: center; justify-content: center;
-    min-height: 420px; margin-top: 110px; margin-bottom: 120px; overflow: hidden;
-    background: linear-gradient(120deg, #3f7fd0, #5b91dc); color: white; text-align: center;
-}
-.cta-section::before, .cta-section::after { content: ""; position: absolute; width: 340px; height: 340px; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; }
-.cta-section::before { left: -120px; top: -140px; }
-.cta-section::after { right: -130px; bottom: -180px; width: 460px; height: 460px; }
-.cta-mark { position: absolute; top: 26px; left: 30px; color: rgba(255,255,255,.35); font-family: "Poppins", Arial, sans-serif; font-size: 26px; }
-.cta-content { position: relative; z-index: 1; max-width: 550px; padding: 55px 20px; }
-.cta-content .eyebrow { color: #dce9ff; margin-bottom: 20px; }
-.cta-content h2 { font-size: clamp(37px, 4.5vw, 54px); }
-.cta-content h2 em { color: #ffdce9; }
-.cta-content > p:not(.eyebrow) { max-width: 440px; margin: 18px auto 25px; color: #e0ebff; font-size: 13px; line-height: 1.9; }
-.button-light { background: white; color: var(--blue-deep); border-color: white; }
-.button-light:hover { background: #edf4ff; }
-
-.contact { display: grid; grid-template-columns: 1fr .75fr; align-items: center; gap: 80px; padding-bottom: 110px; }
-.contact-heading { max-width: 560px; }
-.contact-heading .eyebrow { margin-bottom: 26px; }
-.contact-heading > p:last-child { max-width: 430px; color: var(--muted); font-size: 13px; line-height: 1.9; }
-.contact-card { padding: 34px; background: white; border: 1px solid var(--line); }
-.contact-symbol { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #3f7fd0; color: white; font-family: "Poppins", Arial, sans-serif; font-size: 24px; }
-.contact-card h3 { margin: 18px 0 0; font-family: "Poppins", Arial, sans-serif; font-size: 22px; }
-.contact-card > p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-.contact-line { height: 1px; margin: 22px 0; background: var(--line); }
-.contact-location { color: var(--muted); font-size: 12px; }
-.contact-card .dark-link { display: flex; width: fit-content; margin-top: 24px; }
-
-.site-footer { background: #315f9d; color: white; padding: 42px max(32px, calc((100% - 1240px) / 2)) 20px; }
-.footer-main { display: flex; align-items: center; justify-content: space-between; gap: 25px; padding-bottom: 35px; }
-.brand-footer .brand-mark { color: var(--blue-deep); background: white; }
-.brand-footer .brand-copy small { color: #d5e3f8; }
-.footer-main > p { margin: 0; color: #d5e3f8; font-size: 12px; }
-.back-top { color: #d5e3f8; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; }
-.footer-bottom { display: flex; justify-content: space-between; gap: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.15); color: #d5e3f8; font-size: 9px; letter-spacing: .8px; }
-
-@media (max-width: 900px) {
-    .nav-wrap { width: min(100% - 40px, 700px); min-height: 76px; }
-    .menu-button { display: flex; flex-direction: column; gap: 5px; cursor: pointer; margin-left: auto; }
-    .menu-button span { display: block; width: 23px; height: 2px; background: var(--ink); }
-    .main-nav {
-        display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 22px 25px;
-        background: #f4f7ff; border-top: 1px solid var(--line); flex-direction: column; align-items: flex-start; gap: 18px;
-    }
-    .nav-toggle:checked ~ .main-nav { display: flex; }
-    .nav-actions { gap: 13px; }
-    .nav-actions .login-link { display: none; }
-    .hero { padding-top: 55px; }
-    .hero-inner { width: min(100% - 40px, 700px); grid-template-columns: 1fr 1fr; gap: 30px; min-height: 460px; }
-    .hero-photo { height: 390px; }
-    .hero h1 { font-size: clamp(35px, 5.5vw, 48px); }
-    .hero-steps { gap: 15px; margin-top: 38px; }
-    .hero-steps span { font-size: 10px; }
-    .section-shell { width: min(100% - 40px, 700px); }
-    .features { padding-bottom: 85px; gap: 10px; }
-    .feature-card { padding: 18px 14px; gap: 10px; }
-    .feature-card h2 { font-size: 15px; }
-    .feature-card p { font-size: 11px; }
-    .about { gap: 42px; padding-bottom: 95px; }
-    .about-image-wrap img { height: 420px; }
-    .bike-photo { height: 220px; }
-    .contact { gap: 45px; }
-}
-@media (max-width: 620px) {
-    .nav-wrap { width: calc(100% - 32px); gap: 12px; }
-    .brand-copy strong { font-size: 16px; }
-    .brand-mark { width: 35px; height: 35px; }
-    .nav-actions .button { min-height: 38px; padding: 0 11px; gap: 7px; font-size: 10px; }
-    .hero { padding: 48px 0 65px; }
-    .hero-inner { width: calc(100% - 36px); display: flex; flex-direction: column; align-items: stretch; gap: 38px; }
-    .hero-copy { padding: 0; }
-    .hero h1 { font-size: clamp(39px, 11vw, 54px); letter-spacing: -2px; }
-    .hero-description { margin: 18px 0 22px; font-size: 13px; }
-    .hero-steps { margin-top: 32px; justify-content: space-between; gap: 8px; }
-    .hero-steps span { font-size: 9px; }
-    .hero-visual { padding: 0 13px 25px 0; }
-    .hero-photo { height: 300px; }
-    .photo-caption { left: -5px; bottom: 0; min-width: 190px; padding: 12px 15px; }
-    .photo-index { right: 0; top: 4px; }
-    .scroll-cue { left: 18px; bottom: 17px; font-size: 8px; }
-    .section-shell { width: calc(100% - 36px); }
-    .features { grid-template-columns: 1fr; padding-top: 22px; padding-bottom: 75px; gap: 10px; }
-    .feature-card { min-height: 105px; padding: 18px; }
-    .feature-card p { max-width: 260px; }
-    .about { grid-template-columns: 1fr; gap: 35px; padding-bottom: 78px; }
-    .about-image-wrap img { height: 340px; }
-    .image-stamp { right: -5px; bottom: 18px; }
-    .about-copy h2, .section-heading h2, .contact-heading h2 { font-size: 39px; }
-    .bike-section { padding: 75px 0; }
-    .section-heading { display: block; margin-bottom: 30px; }
-    .section-heading > p { margin-top: 18px; }
-    .bike-grid { grid-template-columns: 1fr; gap: 18px; }
-    .bike-photo { height: 270px; }
-    .bike-footer { align-items: flex-start; flex-direction: column; }
-    .cta-section { min-height: 380px; margin-top: 75px; margin-bottom: 80px; }
-    .cta-content h2 { font-size: 42px; }
-    .contact { grid-template-columns: 1fr; gap: 28px; padding-bottom: 75px; }
-    .contact-card { padding: 27px; }
-    .site-footer { padding: 35px 18px 18px; }
-    .footer-main { align-items: flex-start; flex-direction: column; gap: 17px; }
-    .footer-bottom { font-size: 8px; }
+    padding: 0;
+    box-sizing: border-box;
 }
 
-
-/* Final visual cleanup: rounded photographs, no sharp image corners. */
-.hero-photo,
-.about-image-wrap,
-.bike-photo {
-    overflow: hidden;
-    border-radius: 22px;
-}
-.hero-photo img,
-.about-image-wrap img,
-.bike-photo img {
-    border-radius: 22px;
-}
-.bike-card {
-    overflow: hidden;
-    border-radius: 22px;
-}
-.feature-card {
-    border-radius: 18px;
-}
-.contact-card {
-    border-radius: 20px;
-}
-.hero-photo {
-    box-shadow: 0 18px 45px rgba(63, 127, 208, 0.12);
-}
-.about-image-wrap img {
-    box-shadow: 0 18px 45px rgba(63, 127, 208, 0.10);
-}
-.bike-photo img {
-    transition: transform .35s ease;
-}
-.bike-card:hover .bike-photo img {
-    transform: scale(1.035);
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 90px;
 }
 
-
-/* SaVi Ride visual alignment: blue-pink catalog palette; original homepage layout retained */
-:root {
-    --ink: #285b91;
-    --muted: #8795a8;
-    --blue: #eaf2ff;
-    --blue-deep: #3f7fd0;
-    --pink: #fff0f5;
-    --cream: #f3f7ff;
-    --line: #e5ecf7;
-}
-body { background: #ffffff; font-family: "Poppins", Arial, sans-serif; }
-.site-header { background: #ffffff; }
-.brand-mark, .contact-symbol { background: #3f7fd0; }
-.brand-copy strong { color: #285b91; }
-.brand-copy small { color: #8795a8; }
-.main-nav a:hover, .main-nav a.active, .login-link:hover { color: #3f7fd0; }
-.button { background: #3f7fd0; border-color: #3f7fd0; border-radius: 9px; }
-.button:hover { background: #2f70bd; }
-.hero { background: linear-gradient(115deg, #edf4ff 0%, #f4f7ff 58%, #fff0f5 100%); }
-.hero h1, .section-heading h2, .about-copy h2, .cta-content h2, .contact-heading h2 { font-family: "Poppins", Arial, sans-serif; }
-.hero-photo, .about-image-wrap img, .bike-photo, .bike-card, .contact-card, .feature-card, .cta-section {
-    border-radius: 18px;
-    overflow: hidden;
-}
-.hero-photo img, .about-image-wrap img, .bike-photo img { border-radius: 18px; }
-.feature-card { background: #ffffff; border: 1px solid #e5ecf7; }
-.bike-section { background: #f3f7ff; }
-.bike-card { background: #ffffff; }
-.bike-meta span, .section-kicker { color: #df82a5; }
-.bike-meta h3, .feature-card h2, .contact-card h3 { font-family: "Poppins", Arial, sans-serif; }
-.cta-section { background: linear-gradient(120deg, #2f68b2, #4388d8); }
-.cta-content .eyebrow { color: #ffdce9; }
-.button-light { border-radius: 9px; }
-.contact-card { border: 1px solid #e5ecf7; }
-.site-footer { background: #2f68a8; }
-@media (max-width: 620px) {
-    .hero-photo, .about-image-wrap img, .bike-photo, .bike-card { border-radius: 16px; }
+body {
+    font-family: var(--body);
+    background: var(--white);
+    color: var(--dark);
+    line-height: 1.7;
 }
 
-
-/* Brand and finishing adjustments requested: blue-pink balance, rounded corners. */
-:root {
-    --ink: #31547d;
-    --muted: #8492a6;
-    --blue: #3f7fd0;
-    --blue-deep: #3978c4;
-    --pink: #e889ad;
-    --pink-soft: #fff0f5;
-    --cream: #f7f8fd;
-}
-body { background: #fff; }
-.brand { gap: 0; }
-.brand-wordmark {
-    display: inline-block;
-    font-family: "Poppins", Arial, sans-serif;
-    font-size: 29px;
-    line-height: 1;
-    font-weight: 800;
-    letter-spacing: -1.6px;
-}
-.brand-wordmark span { color: #3f7fd0; }
-.brand-wordmark b { color: #e889ad; font-weight: 800; }
-.brand-footer .brand-wordmark span { color: #ffffff; }
-.brand-footer .brand-wordmark b { color: #f3a5c1; }
-
-/* Softer blue-pink balance without changing the existing section order/layout. */
-.hero {
-    background: linear-gradient(115deg, #edf4ff 0%, #f7f7fc 52%, #fff0f5 100%);
-}
-.bike-section { background: #f5f7fd; }
-.eyebrow { color: #df83a6; }
-.hero-copy .eyebrow { color: #3f7fd0; }
-.section-kicker, .bike-meta span { color: #dc82a5; }
-.feature-card, .bike-card, .contact-card {
-    border-radius: 18px;
-}
-.hero-photo, .about-image-wrap, .bike-photo {
-    overflow: hidden;
-    border-radius: 22px;
-}
-.hero-photo img, .about-image-wrap img, .bike-photo img {
-    border-radius: 22px;
-}
-.image-stamp { border-radius: 14px; }
-.cta-section {
-    background: linear-gradient(110deg, #3978c4 0%, #548bd0 58%, #d982a6 130%);
-    border-radius: 22px;
-}
-.contact-symbol { background: linear-gradient(135deg, #3f7fd0, #e889ad); }
-.site-footer { background: #315b89; }
-.footer-main .brand-wordmark { font-size: 25px; }
-.footer-main > p { color: #f1eaf0; }
-.back-top { color: #f4dce7; }
-.text-link { gap: 0; }
-.dark-link { border-bottom: 1px solid #e6a9c0; }
-.button span { font-size: 15px; }
-@media (max-width: 650px) {
-    .brand-wordmark { font-size: 25px; }
-    .hero-photo, .hero-photo img, .about-image-wrap img, .bike-photo, .bike-photo img {
-        border-radius: 18px;
-    }
-}
-
-
-/* CTA color and button contrast correction */
-.cta-section {
-    background: linear-gradient(115deg, #4b83c8 0%, #668fd0 55%, #d88eae 100%);
-}
-.cta-section .eyebrow {
-    color: #ffe6ef;
-}
-.cta-section .cta-content h2 {
-    color: #ffffff;
-}
-.cta-section .cta-content > p:not(.eyebrow) {
-    color: #ffffff;
-}
-.cta-section a.button,
-.cta-section a.button-light {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 0 26px;
-    border: 2px solid #ffffff;
-    border-radius: 10px;
-    background: #ffffff;
-    color: #356fb5;
-    font-weight: 700;
-    box-shadow: 0 7px 18px rgba(32, 65, 112, .18);
-}
-.cta-section a.button:hover,
-.cta-section a.button-light:hover {
-    background: #fff0f5;
-    color: #c66f94;
-    transform: translateY(-2px);
-}
-.cta-section a.button span,
-.cta-section a.button-light span {
+a {
+    text-decoration: none;
     color: inherit;
 }
 
+img {
+    display: block;
+    width: 100%;
+}
 
-/* CTA SaVi Ride: mengikuti banner pink muda pada halaman pilihan sepeda */
-.cta-section {
-    min-height: 0;
-    margin-top: 75px;
-    margin-bottom: 80px;
-    padding: 62px 24px;
-    border-radius: 22px;
-    background: #fff0f5 !important;
-    text-align: center;
-    overflow: hidden;
+.container {
+    width: min(1160px, 90%);
+    margin: auto;
 }
-.cta-section::before,
-.cta-section::after {
-    display: none !important;
-}
-.cta-content {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 0;
-}
-.cta-content .eyebrow {
-    margin-bottom: 14px;
-    color: #df83a6 !important;
-}
-.cta-content h2 {
-    margin: 0 auto 16px;
-    color: #2865ad !important;
-    font-size: clamp(32px, 4vw, 48px);
-    line-height: 1.2;
-    font-weight: 800;
-}
-.cta-content h2 em {
-    color: inherit !important;
-    font-style: normal;
-}
-.cta-content > p:not(.eyebrow) {
-    max-width: 600px;
-    margin: 0 auto 25px;
-    color: #8492a6 !important;
-    font-size: 14px;
-    line-height: 1.9;
-}
-.cta-section a.button,
-.cta-section a.button-light {
-    min-height: 50px;
-    padding: 0 30px;
-    border: 0;
-    border-radius: 28px;
-    background: #3f7fd0 !important;
-    color: #ffffff !important;
-    box-shadow: none;
-}
-.cta-section a.button:hover,
-.cta-section a.button-light:hover {
-    background: #2865ad !important;
-    color: #ffffff !important;
-    transform: translateY(-2px);
-}
-@media (max-width: 650px) {
-    .cta-section {
-        margin-top: 55px;
-        margin-bottom: 60px;
-        padding: 46px 18px;
-        border-radius: 18px;
-    }
-    .cta-content h2 {
-        font-size: 32px;
-    }
+
+.section-padding {
+    padding: 100px 0;
 }
 
 
-/* Halaman registrasi SaVi Ride */
-.register-page {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(135deg, #edf4ff 0%, #f7f8fd 55%, #fff0f5 100%);
+/* NAVBAR */
+
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background: rgba(255,255,255,.96);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
 }
-.register-header {
-    min-height: 76px;
-    padding: 0 max(24px, calc((100% - 1120px) / 2));
+
+.nav-container {
+    min-height: 80px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
-    background: #ffffff;
-    border-bottom: 1px solid #e9eef7;
-}
-.register-brand {
-    font-family: "Poppins", Arial, sans-serif;
-    font-size: 29px;
-    line-height: 1;
-    font-weight: 800;
-    letter-spacing: -1.6px;
-}
-.register-brand-blue { color: #3f7fd0; }
-.register-brand-pink { color: #e889ad; }
-.register-home {
-    color: #3f7fd0;
-    font-size: 12px;
-    font-weight: 600;
-}
-.register-home:hover, .register-login a:hover { color: #d8789d; }
-.register-main {
-    width: 100%;
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 48px 18px;
-}
-.register-card {
-    width: min(100%, 500px);
-    padding: 38px 42px;
-    background: #ffffff;
-    border: 1px solid #e7edf7;
-    border-radius: 22px;
-    box-shadow: 0 16px 45px rgba(49, 84, 125, .09);
-}
-.register-heading { text-align: center; margin-bottom: 27px; }
-.register-eyebrow {
-    margin: 0 0 8px;
-    color: #df83a6;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.7px;
-}
-.register-heading h1 {
-    margin: 0 0 9px;
-    color: #2865ad;
-    font-size: 32px;
-    line-height: 1.25;
-    font-weight: 800;
-}
-.register-heading > p:last-child {
-    margin: 0;
-    color: #8492a6;
-    font-size: 12px;
-    line-height: 1.8;
-}
-.register-form { display: grid; gap: 15px; }
-.register-field { display: grid; gap: 7px; }
-.register-field label {
-    color: #31547d;
-    font-size: 12px;
-    font-weight: 600;
-}
-.register-field input {
-    width: 100%;
-    min-height: 47px;
-    padding: 0 14px;
-    border: 1px solid #dce6f3;
-    border-radius: 10px;
-    outline: none;
-    background: #fbfcff;
-    color: #31547d;
-    font: 400 12px "Poppins", Arial, sans-serif;
-    transition: border-color .2s, box-shadow .2s, background .2s;
-}
-.register-field input::placeholder { color: #a4afbf; }
-.register-field input:focus {
-    border-color: #6e9cda;
-    background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(63,127,208,.12);
-}
-.register-submit {
-    width: 100%;
-    min-height: 49px;
-    margin-top: 5px;
-    border: 0;
-    border-radius: 25px;
-    background: #3f7fd0;
-    color: #ffffff;
-    cursor: pointer;
-    font: 700 13px "Poppins", Arial, sans-serif;
-    transition: background .2s, transform .2s;
-}
-.register-submit:hover {
-    background: #2865ad;
-    transform: translateY(-1px);
-}
-.register-login {
-    margin: 21px 0 0;
-    text-align: center;
-    color: #8492a6;
-    font-size: 12px;
-}
-.register-login a { color: #3f7fd0; font-weight: 700; }
-.register-footer {
-    padding: 17px 20px;
-    background: #2865ad;
-    color: #eaf2ff;
-    text-align: center;
-    font-size: 10px;
-}
-@media (max-width: 520px) {
-    .register-header { min-height: 68px; padding: 0 18px; }
-    .register-brand { font-size: 25px; }
-    .register-card { padding: 30px 22px; border-radius: 18px; }
-    .register-main { padding: 30px 14px; }
-}
-/* Mempertegas tulisan rincian tagihan */
-.detail-row span {
-    color: #526783;
-    font-weight: 600;
 }
 
-.detail-row strong {
-    color: #3f5f87;
+.logo {
+    font-size: 27px;
+    font-weight: 800;
+    color: var(--blue);
+    letter-spacing: -1.5px;
+}
+
+.logo span {
+    color: var(--pink);
+}
+
+.nav-menu {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.nav-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--dark);
+    transition: .3s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    color: var(--blue);
+}
+
+.btn-primary {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 23px;
+    background: var(--blue);
+    color: var(--white);
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: .3s;
+}
+
+.btn-primary:hover {
+    background: var(--blue-dark);
+    transform: translateY(-2px);
+}
+
+.nav-button {
+    background: var(--pink);
+}
+
+.nav-button:hover {
+    background: var(--pink-dark);
+}
+
+.menu-toggle {
+    display: none;
+    border: none;
+    background: none;
+    color: var(--blue);
+    font-size: 25px;
+    cursor: pointer;
+}
+
+
+/* HERO */
+
+.hero {
+    position: relative;
+    overflow: hidden;
+    padding: 85px 0 90px;
+    background: linear-gradient(
+        120deg,
+        #edf5ff 0%,
+        #ffffff 60%,
+        #fff0f6 100%
+    );
+}
+
+.hero-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 65px;
+}
+
+.hero-label,
+.section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    background: var(--pink);
+    border-radius: 50%;
+}
+
+.hero h1 {
+    margin-top: 20px;
+    font-family: var(--heading);
+    font-size: clamp(39px, 5vw, 60px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -2px;
+}
+
+.hero h1 span {
+    color: var(--blue);
+}
+
+.hero-content > p {
+    max-width: 500px;
+    margin-top: 22px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-top: 30px;
+}
+
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 22px;
+    color: var(--pink-dark);
+    background: var(--pink-light);
+    border: 1px solid #f8c9dc;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: .3s;
+}
+
+.btn-secondary:hover {
+    background: #ffe0ed;
+}
+
+.hero-stats {
+    display: flex;
+    gap: 35px;
+    margin-top: 48px;
+    padding-top: 25px;
+    border-top: 1px solid #dce7f5;
+}
+
+.stat-item h3 {
+    color: var(--blue);
+    font-family: var(--heading);
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.stat-item p {
+    color: var(--text);
+    font-size: 11px;
+}
+
+
+/* HERO IMAGE */
+
+.hero-visual {
+    position: relative;
+    min-height: 450px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.hero-circle {
+    position: absolute;
+    width: 410px;
+    height: 410px;
+    background: #dceaff;
+    border-radius: 50%;
+}
+
+.hero-img {
+    position: relative;
+    z-index: 1;
+    width: 88%;
+    height: 390px;
+    object-fit: cover;
+    border-radius: 180px 20px 180px 20px;
+    box-shadow: 0 25px 50px rgba(57,121,207,.18);
+}
+
+.floating-card {
+    position: absolute;
+    z-index: 2;
+    left: -10px;
+    bottom: 35px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 19px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 12px 35px rgba(38,65,110,.13);
+}
+
+.floating-icon {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    background: var(--pink-light);
+    border-radius: 10px;
+    font-size: 22px;
+}
+
+.floating-card strong {
+    display: block;
+    font-size: 12px;
+    color: var(--blue);
+}
+
+.floating-card p {
+    color: var(--text);
+    font-size: 10px;
+}
+
+.pink-decoration {
+    position: absolute;
+    right: 0;
+    top: 35px;
+    width: 65px;
+    height: 65px;
+    background: var(--pink);
+    border-radius: 50%;
+    opacity: .65;
+}
+
+
+/* FEATURES */
+
+.features {
+    padding: 40px 0;
+    background: white;
+}
+
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px;
+}
+
+.feature-card {
+    padding: 23px 18px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    transition: .3s;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 30px rgba(57,121,207,.09);
+}
+
+.feature-icon {
+    width: 47px;
+    height: 47px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 22px;
+}
+
+.blue-icon {
+    background: var(--blue-light);
+}
+
+.pink-icon {
+    background: var(--pink-light);
+}
+
+.feature-card h3 {
+    margin-top: 15px;
+    font-size: 14px;
     font-weight: 700;
 }
 
-/* Total tagihan */
-.detail-row.total span,
-.detail-row.total strong {
-    color: #c65f8c;
+.feature-card p {
+    margin-top: 6px;
+    color: var(--text);
+    font-size: 11px;
+    line-height: 1.8;
+}
+
+
+/* ABOUT */
+
+.about {
+    background: var(--background);
+}
+
+.about-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 80px;
+}
+
+.about-visual {
+    position: relative;
+    padding: 20px 25px 25px 0;
+}
+
+.about-frame {
+    position: absolute;
+    top: 0;
+    left: 30px;
+    width: 90%;
+    height: 95%;
+    border: 3px solid var(--pink);
+    border-radius: 15px;
+}
+
+.about-visual img {
+    position: relative;
+    height: 400px;
+    object-fit: cover;
+    border-radius: 15px;
+}
+
+.about-sticker {
+    position: absolute;
+    right: -10px;
+    bottom: 45px;
+    width: 75px;
+    height: 75px;
+    display: grid;
+    place-items: center;
+    background: var(--pink-light);
+    border: 5px solid white;
+    border-radius: 50%;
+    font-size: 30px;
+}
+
+.about-content h2 {
+    margin-top: 12px;
+    font-size: 38px;
+    line-height: 1.3;
+}
+
+.about-content h2 span,
+.contact-heading h2 span {
+    color: var(--blue);
+}
+
+.about-content h3 {
+    margin-top: 23px;
+    color: var(--pink-dark);
+    font-size: 17px;
+}
+
+.about-content p {
+    margin-top: 15px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+.about-content .btn-primary {
+    margin-top: 25px;
+}
+
+
+/* SECTION HEADING */
+
+.section-heading {
+    margin-bottom: 42px;
+    text-align: center;
+}
+
+.section-heading h2 {
+    margin-top: 10px;
+    font-size: 35px;
     font-weight: 800;
 }
 
-/* Status booking dan pembayaran */
-.status {
-    color: #46678e;
-    font-weight: 600;
+.section-heading p {
+    margin-top: 10px;
+    color: var(--text);
+    font-size: 13px;
 }
 
-/* Notifikasi pembayaran berhasil dikirim */
-.status.success {
-    color: #bd5b85;
-    font-weight: 600;
+
+/* BIKES */
+
+.bikes {
+    background: white;
 }
 
-/* Footer */
+.bike-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+}
+
+.bike-card {
+    overflow: hidden;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    transition: .3s;
+}
+
+.bike-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 18px 40px rgba(57,121,207,.12);
+}
+
+.bike-image {
+    position: relative;
+    height: 230px;
+    overflow: hidden;
+    background: var(--blue-light);
+}
+
+.bike-image img {
+    height: 100%;
+    object-fit: cover;
+    transition: .4s;
+}
+
+.bike-card:hover .bike-image img {
+    transform: scale(1.06);
+}
+
+.bike-emoji {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 21px;
+}
+
+.bike-content {
+    padding: 23px;
+}
+
+.bike-category {
+    color: var(--pink-dark);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.bike-content h3 {
+    margin-top: 8px;
+    font-size: 18px;
+}
+
+.bike-content > p {
+    min-height: 55px;
+    margin-top: 10px;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.bike-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.price strong {
+    color: var(--blue);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.price span {
+    color: var(--text);
+    font-size: 11px;
+}
+
+.bike-button {
+    padding: 9px 15px;
+    color: white;
+    background: var(--pink);
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    transition: .3s;
+}
+
+.bike-button:hover {
+    background: var(--pink-dark);
+}
+
+.catalog-note {
+    margin-top: 22px;
+    color: var(--text);
+    text-align: center;
+    font-size: 10px;
+}
+
+
+/* CTA */
+
+.cta-section {
+    padding: 75px 0;
+    background: linear-gradient(110deg, var(--blue), #5c91d9);
+    color: white;
+    overflow: hidden;
+}
+
+.cta-container {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 35px;
+}
+
+.cta-content {
+    position: relative;
+    z-index: 1;
+}
+
+.cta-content .section-label {
+    color: #ffe0ed;
+}
+
+.cta-content h2 {
+    max-width: 620px;
+    margin-top: 12px;
+    font-size: 37px;
+    line-height: 1.3;
+}
+
+.cta-content p {
+    margin-top: 12px;
+    color: #eaf3ff;
+    font-size: 13px;
+}
+
+.btn-white {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    padding: 14px 22px;
+    color: var(--blue);
+    background: white;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 800;
+    transition: .3s;
+}
+
+.btn-white:hover {
+    background: var(--pink-light);
+    transform: translateY(-3px);
+}
+
+.cta-decoration {
+    position: absolute;
+    right: 20%;
+    top: -65px;
+    color: rgba(255,255,255,.12);
+    font-size: 150px;
+}
+
+
+/* CONTACT */
+
+.contact {
+    background: var(--background);
+}
+
+.contact-container {
+    max-width: 850px;
+}
+
+.contact-heading {
+    margin-bottom: 35px;
+    text-align: center;
+}
+
+.contact-heading h2 {
+    margin-top: 10px;
+    font-size: 34px;
+}
+
+.contact-heading p {
+    margin-top: 10px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.contact-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 15px;
+    padding: 22px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.contact-icon {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: var(--pink-light);
+    border-radius: 12px;
+    font-size: 23px;
+}
+
+.contact-card h3 {
+    font-size: 14px;
+}
+
+.contact-card p {
+    margin-top: 4px;
+    color: var(--text);
+    font-size: 12px;
+}
+
+
+/* FOOTER */
+
 .footer {
-    color: #71819a;
+    padding: 30px 0;
+    background: #f0f5ff;
+}
+
+.footer-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.footer-container p {
+    color: var(--text);
+    font-size: 11px;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+
+    .nav-menu {
+        gap: 18px;
+    }
+
+    .hero-container {
+        gap: 30px;
+    }
+
+    .hero-img {
+        height: 340px;
+    }
+
+    .hero-circle {
+        width: 330px;
+        height: 330px;
+    }
+
+    .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .about-container {
+        gap: 45px;
+    }
+
+    .bike-grid {
+        gap: 15px;
+    }
+
+    .bike-content {
+        padding: 16px;
+    }
+}
+
+
+@media (max-width: 700px) {
+
+    .section-padding {
+        padding: 70px 0;
+    }
+
+    .nav-container {
+        min-height: 70px;
+    }
+
+    .menu-toggle {
+        display: block;
+    }
+
+    .nav-menu {
+        position: absolute;
+        top: 70px;
+        left: 0;
+        right: 0;
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 15px 5% 22px;
+        background: white;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .nav-menu.show {
+        display: flex;
+    }
+
+    .nav-link {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .nav-button {
+        margin-top: 15px;
+        text-align: center;
+    }
+
+    .hero {
+        padding: 55px 0 70px;
+    }
+
+    .hero-container {
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+
+    .hero h1 {
+        font-size: 43px;
+    }
+
+    .hero-content > p {
+        font-size: 13px;
+    }
+
+    .hero-stats {
+        gap: 20px;
+        margin-top: 35px;
+    }
+
+    .stat-item h3 {
+        font-size: 17px;
+    }
+
+    .stat-item p {
+        font-size: 9px;
+    }
+
+    .hero-visual {
+        min-height: 340px;
+    }
+
+    .hero-img {
+        height: 310px;
+        border-radius: 120px 15px 120px 15px;
+    }
+
+    .hero-circle {
+        width: 290px;
+        height: 290px;
+    }
+
+    .floating-card {
+        left: 0;
+        bottom: 10px;
+    }
+
+    .feature-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .feature-card {
+        padding: 17px 13px;
+    }
+
+    .about-container {
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+
+    .about-visual img {
+        height: 320px;
+    }
+
+    .about-content h2 {
+        font-size: 31px;
+    }
+
+    .section-heading h2 {
+        font-size: 28px;
+    }
+
+    .bike-grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
+    }
+
+    .bike-image {
+        height: 240px;
+    }
+
+    .bike-content {
+        padding: 22px;
+    }
+
+    .cta-container {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .cta-content h2 {
+        font-size: 29px;
+    }
+
+    .cta-decoration {
+        right: 0;
+        top: -25px;
+        font-size: 90px;
+    }
+
+    .contact-heading h2 {
+        font-size: 29px;
+    }
+
+    .footer-container {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+}
+
+
+@media (max-width: 380px) {
+
+    .hero h1 {
+        font-size: 35px;
+    }
+
+    .hero-stats {
+        gap: 12px;
+    }
+
+    .feature-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+/* =========================================
+   PERBAIKAN BAGIAN PILIHAN SEPEDA
+========================================= */
+
+.bikes {
+    padding: 100px 0;
+    background: #f8fbff;
+}
+
+.bikes .section-heading {
+    text-align: center;
+    max-width: 650px;
+    margin: 0 auto 55px;
+}
+
+.bikes .section-heading h2 {
+    font-size: 36px;
+    line-height: 1.3;
+    margin: 12px 0;
+    color: #245da9;
+}
+
+.bikes .section-heading p {
+    font-size: 15px;
+    line-height: 1.8;
+    color: #777;
+}
+
+.bike-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 30px;
+    align-items: stretch;
+}
+
+.bike-card {
+    background: #ffffff;
+    border: 1px solid #e8eef8;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 8px 25px rgba(57, 121, 207, 0.08);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    min-width: 0;
+}
+
+.bike-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 15px 35px rgba(57, 121, 207, 0.15);
+}
+
+.bike-image {
+    width: 100%;
+    height: 230px;
+    overflow: hidden;
+    background: #eaf3ff;
+}
+
+.bike-image img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+}
+
+.bike-info {
+    padding: 25px 26px 28px;
+}
+
+.bike-category {
+    display: inline-block;
+    padding: 7px 15px;
+    border-radius: 30px;
+    background: #fff0f6;
+    color: #df6d9f;
+    font-size: 12px;
     font-weight: 600;
+    margin-bottom: 13px;
+}
+
+.bike-info h3 {
+    color: #245da9;
+    font-size: 21px;
+    line-height: 1.4;
+    margin: 0 0 12px;
+}
+
+.bike-info p {
+    color: #777;
+    font-size: 14px;
+    line-height: 1.8;
+    min-height: 76px;
+    margin: 0 0 22px;
+}
+
+.bike-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f5;
+}
+
+.bike-price {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.bike-price h4 {
+    color: #3979cf;
+    font-size: 20px;
+    line-height: 1.3;
+    margin: 0;
+}
+
+.bike-price span {
+    color: #888;
+    font-size: 13px;
+}
+
+.bike-bottom .btn-small {
+    padding: 11px 17px;
+    border-radius: 25px;
+    background: #3979cf;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: 0.3s ease;
+}
+
+.bike-bottom .btn-small:hover {
+    background: #ef8eb8;
+}
+
+
+/* TABLET */
+@media (max-width: 992px) {
+    .bike-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+    }
+
+    .bikes .section-heading h2 {
+        font-size: 30px;
+    }
+}
+
+
+/* HP */
+@media (max-width: 600px) {
+    .bikes {
+        padding: 70px 0;
+    }
+
+    .bike-grid {
+        grid-template-columns: 1fr;
+        gap: 25px;
+    }
+
+    .bike-image {
+        height: 220px;
+    }
+
+    .bike-info {
+        padding: 22px;
+    }
+
+    .bike-info p {
+        min-height: auto;
+    }
+
+    .bikes .section-heading h2 {
+        font-size: 27px;
+    }
+
+    .bike-bottom .btn-small {
+        padding: 10px 14px;
+    }
+}
+
+/* =========================================
+   SAVI RIDE - PERBAIKAN BERANDA UTAMA
+   Menyesuaikan dengan index.html terbaru
+   Tema Blue & Pink
+========================================= */
+
+/* NAVBAR */
+.navbar {
+    min-height: 80px;
+    padding: 0 5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+}
+
+.navbar nav {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+}
+
+.navbar nav a {
+    color: var(--dark);
+    font-size: 13px;
+    font-weight: 600;
+    transition: .3s;
+}
+
+.navbar nav a:hover {
+    color: var(--blue);
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+}
+
+.navbar .logo {
+    white-space: nowrap;
+}
+
+.navbar .menu-toggle {
+    display: none;
+}
+
+
+/* HERO */
+.hero {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    align-items: center;
+    gap: 55px;
+    padding: 85px 7%;
+    background: linear-gradient(
+        120deg,
+        #edf5ff,
+        #ffffff 60%,
+        #fff0f6
+    );
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+}
+
+.subtitle {
+    display: inline-block;
+    color: var(--pink-dark);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.hero h1 {
+    margin-top: 18px;
+    color: var(--dark);
+    font-size: clamp(38px, 5vw, 57px);
+    line-height: 1.2;
+    letter-spacing: -1.5px;
+}
+
+.hero h1 span {
+    display: block;
+    color: var(--blue);
+}
+
+.hero-content > p {
+    max-width: 520px;
+    margin-top: 22px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-top: 28px;
+}
+
+.btn-outline {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px 22px;
+    color: var(--pink-dark);
+    background: white;
+    border: 1px solid #f2bfd4;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: .3s;
+}
+
+.btn-outline:hover {
+    background: var(--pink-light);
+}
+
+.hero-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 30px;
+    margin-top: 42px;
+    padding-top: 23px;
+    border-top: 1px solid #dce7f5;
+}
+
+.hero-info div {
+    display: flex;
+    flex-direction: column;
+}
+
+.hero-info strong {
+    color: var(--blue);
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.hero-info span {
+    color: var(--text);
+    font-size: 11px;
+}
+
+
+/* ILUSTRASI HERO */
+.hero-image {
+    position: relative;
+    min-height: 420px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.image-decoration {
+    position: absolute;
+    width: min(370px, 90%);
+    aspect-ratio: 1;
+    background: #dceaff;
+    border: 15px solid #edf5ff;
+    border-radius: 50%;
+}
+
+.bike-illustration {
+    position: relative;
+    z-index: 1;
+    width: 85%;
+    min-height: 300px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(145deg, #dceaff, #fff0f6);
+    border: 8px solid white;
+    border-radius: 45% 20% 45% 20%;
+    box-shadow: 0 20px 45px rgba(57,121,207,.15);
+    font-size: clamp(100px, 15vw, 170px);
+}
+
+.floating-card {
+    left: 0;
+    bottom: 25px;
+}
+
+.floating-card span {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    background: var(--pink-light);
+    border-radius: 10px;
+    font-size: 22px;
+}
+
+.floating-card small {
+    display: block;
+    color: var(--text);
+    font-size: 10px;
+}
+
+
+/* KEUNGGULAN */
+.features {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    padding: 45px 7%;
+    background: white;
+}
+
+.feature-card {
+    padding: 25px 20px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    transition: .3s;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 30px rgba(57,121,207,.10);
+}
+
+.feature-card > span {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: var(--blue-light);
+    border-radius: 12px;
+    font-size: 23px;
+}
+
+.feature-card:nth-child(even) > span {
+    background: var(--pink-light);
+}
+
+.feature-card h3 {
+    margin-top: 15px;
+    color: var(--dark);
+    font-size: 15px;
+}
+
+.feature-card p {
+    margin-top: 7px;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+
+/* TENTANG KAMI */
+.about {
+    padding: 90px 7%;
+    background: var(--background);
+}
+
+.section-heading {
+    max-width: 650px;
+    margin: 0 auto 45px;
+    text-align: center;
+}
+
+.section-heading h2 {
+    margin-top: 10px;
+    color: var(--dark);
+    font-size: 35px;
+    font-weight: 800;
+}
+
+.section-heading h2 span {
+    color: var(--blue);
+}
+
+.section-heading p {
+    margin-top: 10px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.about-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 65px;
+}
+
+.about-image {
+    min-height: 350px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(145deg, #dceaff, #fff0f6);
+    border: 8px solid white;
+    border-radius: 20px;
+    box-shadow: 0 15px 35px rgba(57,121,207,.10);
+    font-size: 130px;
+}
+
+.about-text h3 {
+    color: var(--pink-dark);
+    font-size: 20px;
+}
+
+.about-text p {
+    margin-top: 15px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+.about-text .btn-primary {
+    margin-top: 25px;
+}
+
+
+/* PILIHAN SEPEDA */
+.bikes {
+    padding: 90px 7%;
+    background: #f8fbff;
+}
+
+.bike-container {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 25px;
+}
+
+.bike-card {
+    overflow: hidden;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    box-shadow: 0 8px 25px rgba(57,121,207,.07);
+    transition: .3s;
+}
+
+.bike-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 15px 35px rgba(57,121,207,.13);
+}
+
+.bike-image {
+    height: 220px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 95px;
+    background: var(--blue-light);
+}
+
+.bike-image.leisure {
+    background: #fff0f6;
+}
+
+.bike-image.sport {
+    background: #edf2ff;
+}
+
+.bike-info {
+    padding: 23px;
+}
+
+.bike-info .category {
+    display: inline-block;
+    padding: 6px 13px;
+    color: var(--pink-dark);
+    background: var(--pink-light);
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.bike-info h3 {
+    margin-top: 12px;
+    color: var(--blue-dark);
+    font-size: 19px;
+}
+
+.bike-info p {
+    min-height: 70px;
+    margin-top: 10px;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.bike-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 17px;
+    border-top: 1px solid var(--border);
+}
+
+.bike-bottom strong {
+    color: var(--blue);
+    font-size: 16px;
+}
+
+.bike-bottom strong small {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.btn-select {
+    padding: 10px 17px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .3s;
+}
+
+.btn-select:hover {
+    background: var(--pink-dark);
+}
+
+
+/* BANNER PEMESANAN */
+.booking-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 30px;
+    margin: 55px 7%;
+    padding: 55px;
+    color: white;
+    background: linear-gradient(110deg, #3979cf, #5c91d9);
+    border-radius: 20px;
+}
+
+.booking-banner .subtitle {
+    color: #ffe0ed;
+}
+
+.booking-banner h2 {
+    max-width: 650px;
+    margin-top: 12px;
+    font-size: 30px;
+    line-height: 1.35;
+}
+
+.booking-banner p {
+    margin-top: 10px;
+    color: #edf5ff;
+    font-size: 13px;
+}
+
+.btn-light {
+    flex-shrink: 0;
+    padding: 14px 22px;
+    color: var(--blue);
+    background: white;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 800;
+    transition: .3s;
+}
+
+.btn-light:hover {
+    background: var(--pink-light);
+}
+
+
+/* KONTAK */
+.contact {
+    padding: 85px 7%;
+    background: var(--background);
+}
+
+.contact-card {
+    max-width: 700px;
+    margin: auto;
+    padding: 30px;
+    display: block;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(57,121,207,.06);
+}
+
+.contact-card h3 {
+    color: var(--blue-dark);
+    font-size: 18px;
+}
+
+.contact-card p {
+    margin-top: 12px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+
+/* FOOTER */
+body > footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 28px 7%;
+    background: white;
+    border-top: 1px solid var(--border);
+}
+
+body > footer p {
+    color: var(--text);
+    font-size: 12px;
+}
+
+
+/* RESPONSIVE TABLET */
+@media (max-width: 900px) {
+    .hero {
+        gap: 30px;
+        padding-left: 5%;
+        padding-right: 5%;
+    }
+
+    .features {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bike-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .about-content {
+        gap: 35px;
+    }
+}
+
+
+/* RESPONSIVE HP */
+@media (max-width: 700px) {
+    .navbar {
+        min-height: 70px;
+        padding: 0 5%;
+        flex-wrap: wrap;
+    }
+
+    .navbar .menu-toggle {
+        display: block;
+        order: 3;
+    }
+
+    .navbar nav {
+        display: none;
+        order: 4;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 12px 0;
+    }
+
+    .navbar nav.show {
+        display: flex;
+    }
+
+    .navbar nav a {
+        padding: 12px 5px;
+        border-top: 1px solid var(--border);
+    }
+
+    .nav-actions {
+        margin-left: auto;
+    }
+
+    .nav-actions .btn-primary {
+        padding: 10px 13px;
+        font-size: 11px;
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+        padding: 55px 6%;
+        gap: 35px;
+    }
+
+    .hero h1 {
+        font-size: 40px;
+    }
+
+    .hero-info {
+        gap: 20px;
+    }
+
+    .hero-image {
+        min-height: 320px;
+    }
+
+    .bike-illustration {
+        min-height: 260px;
+    }
+
+    .features {
+        padding: 30px 6%;
+        gap: 12px;
+    }
+
+    .feature-card {
+        padding: 18px 14px;
+    }
+
+    .about,
+    .bikes,
+    .contact {
+        padding: 70px 6%;
+    }
+
+    .about-content {
+        grid-template-columns: 1fr;
+        gap: 30px;
+    }
+
+    .about-image {
+        min-height: 270px;
+        font-size: 100px;
+    }
+
+    .section-heading h2 {
+        font-size: 29px;
+    }
+
+    .bike-container {
+        grid-template-columns: 1fr;
+    }
+
+    .bike-info p {
+        min-height: auto;
+    }
+
+    .booking-banner {
+        margin: 35px 5%;
+        padding: 30px 23px;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .booking-banner h2 {
+        font-size: 25px;
+    }
+
+    body > footer {
+        padding: 25px 6%;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 380px) {
+    .hero h1 {
+        font-size: 34px;
+    }
+
+    .features {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-info {
+        gap: 14px;
+    }
+}
+
+/* FOTO BARU BERANDA SAVI RIDE */
+.bike-illustration {
+    height: 360px;
+    min-height: 300px;
+    overflow: hidden;
+    padding: 0;
+}
+
+.bike-illustration img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.about-image {
+    height: 350px;
+    overflow: hidden;
+    padding: 0;
+}
+
+.about-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+@media (max-width: 768px) {
+    .bike-illustration {
+        height: 280px;
+        min-height: 260px;
+    }
+
+    .about-image {
+        height: 270px;
+        min-height: 270px;
+    }
+}
+
+/* GAMBAR KATALOG BERANDA */
+.bike-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+
+
+/* TOMBOL LOGIN & DAFTAR NAVBAR */
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.nav-auth {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1.5px solid var(--blue);
+    border-radius: 9px;
+    color: var(--blue-dark);
+    background: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    transition: .25s ease;
+}
+
+.nav-auth:hover {
+    color: #ffffff;
+    background: var(--blue);
+}
+
+.nav-register {
+    color: #ffffff;
+    border-color: var(--pink);
+    background: var(--pink);
+}
+
+.nav-register:hover {
+    border-color: var(--pink-dark);
+    background: var(--pink-dark);
+}
+
+@media (max-width: 700px) {
+    .nav-actions {
+        gap: 7px;
+        margin-left: auto;
+        margin-right: 10px;
+    }
+
+    .nav-auth {
+        min-height: 36px;
+        padding: 8px 11px;
+        border-radius: 8px;
+        font-size: 11px;
+    }
+
+    .nav-actions .nav-booking {
+        display: none;
+    }
+}
+
+@media (max-width: 360px) {
+    .nav-actions {
+        gap: 5px;
+        margin-right: 6px;
+    }
+
+    .nav-auth {
+        padding: 8px 9px;
+        font-size: 10px;
+    }
+
+    .logo {
+        font-size: 23px;
+    }
 }
