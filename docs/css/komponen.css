@@ -1,0 +1,254 @@
+
+/* =====================================
+   SAVI RIDE - CSS KOMPONEN BERSAMA
+   Tema: Blue & Pink
+===================================== */
+
+:root {
+    --blue: #3979cf;
+    --blue-dark: #245da9;
+    --blue-light: #eaf3ff;
+
+    --pink: #ef8eb8;
+    --pink-dark: #df6d9f;
+    --pink-light: #fff0f6;
+
+    --white: #ffffff;
+    --background: #f7f9fd;
+    --text: #26344a;
+    --text-light: #78869b;
+    --border: #e7edf5;
+
+    --shadow: 0 5px 20px rgba(38, 63, 99, 0.08);
+    --radius: 14px;
+}
+
+/* RESET */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: var(--text);
+    background: var(--white);
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* CONTAINER */
+
+.container {
+    width: 90%;
+    max-width: 1200px;
+    margin: auto;
+}
+
+/* BUTTON */
+
+.btn {
+    display: inline-block;
+    padding: 12px 23px;
+    border: none;
+    border-radius: 9px;
+    background: var(--blue);
+    color: var(--white);
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.btn:hover {
+    background: var(--blue-dark);
+    transform: translateY(-2px);
+}
+
+.btn-pink {
+    background: var(--pink);
+}
+
+.btn-pink:hover {
+    background: var(--pink-dark);
+}
+
+.btn-outline {
+    background: transparent;
+    border: 1px solid var(--blue);
+    color: var(--blue);
+}
+
+.btn-outline:hover {
+    background: var(--blue);
+    color: var(--white);
+}
+
+/* CARD */
+
+.card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+.card-content {
+    padding: 20px;
+}
+
+/* SECTION */
+
+.section {
+    padding: 65px 0;
+}
+
+.section-title {
+    text-align: center;
+    color: var(--blue-dark);
+    font-size: 28px;
+    margin-bottom: 12px;
+}
+
+.section-description {
+    text-align: center;
+    color: var(--text-light);
+    line-height: 1.7;
+    margin: 0 auto 35px;
+    max-width: 650px;
+}
+
+/* FORM */
+
+.form-group {
+    margin-bottom: 18px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.form-control {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    background: var(--white);
+}
+
+.form-control:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(57, 121, 207, 0.12);
+}
+
+/* BADGE STATUS */
+
+.badge-status {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    background: var(--blue-light);
+    color: var(--blue-dark);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.badge-pink {
+    background: var(--pink-light);
+    color: var(--pink-dark);
+}
+
+/* TABLE */
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--white);
+}
+
+.table th,
+.table td {
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    font-size: 14px;
+}
+
+.table th {
+    background: var(--blue-light);
+    color: var(--blue-dark);
+}
+
+/* ALERT */
+
+.alert {
+    padding: 14px 17px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    background: var(--blue-light);
+    color: var(--blue-dark);
+    font-size: 14px;
+}
+
+.alert-pink {
+    background: var(--pink-light);
+    color: var(--pink-dark);
+}
+
+/* FOOTER */
+
+.footer-main {
+    padding: 28px 15px;
+    background: var(--blue-dark);
+    color: var(--white);
+    text-align: center;
+    font-size: 13px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .container {
+        width: 92%;
+    }
+
+    .section {
+        padding: 45px 0;
+    }
+
+    .section-title {
+        font-size: 23px;
+    }
+
+    .btn {
+        padding: 11px 17px;
+    }
+}
