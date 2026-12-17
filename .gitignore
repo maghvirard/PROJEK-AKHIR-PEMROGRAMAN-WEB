@@ -1,0 +1,9 @@
+/uploads/*
+!/uploads/profil/
+!/uploads/bukti_pembayaran/
+
+/uploads/profil/*
+/uploads/bukti_pembayaran/*
+
+!/uploads/profil/.gitkeep
+!/uploads/bukti_pembayaran/.gitkeep

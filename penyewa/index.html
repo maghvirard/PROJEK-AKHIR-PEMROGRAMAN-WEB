@@ -1,0 +1,590 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pelanggan - SaVi Ride</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f7fc;
+            color: #26344a;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 245px;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background: white;
+            padding: 27px 18px;
+            box-shadow: 3px 0 15px rgba(0,0,0,.05);
+            overflow-y: auto;
+        }
+
+        .brand {
+            font-size: 25px;
+            font-weight: bold;
+            color: #3979cf;
+        }
+
+        .brand span {
+            color: #ef8eb8;
+        }
+
+        .role {
+            color: #8995a8;
+            font-size: 12px;
+            margin-top: 7px;
+            margin-bottom: 35px;
+        }
+
+        .menu-title {
+            color: #a0aabb;
+            font-size: 11px;
+            font-weight: bold;
+            margin: 20px 0 12px;
+        }
+
+        .menu a {
+            display: block;
+            padding: 12px 13px;
+            margin-bottom: 7px;
+            text-decoration: none;
+            color: #65738a;
+            border-radius: 9px;
+            font-size: 14px;
+            transition: .2s;
+        }
+
+        .menu a:hover,
+        .menu a.active {
+            background: #eaf3ff;
+            color: #3979cf;
+            font-weight: bold;
+        }
+
+        .logout {
+            color: #df6d9f !important;
+        }
+
+        .logout:hover {
+            background: #fff0f6 !important;
+        }
+
+        /* MAIN */
+        .main {
+            margin-left: 245px;
+            padding: 30px;
+            min-height: 100vh;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 28px;
+        }
+
+        .topbar h1 {
+            font-size: 24px;
+            color: #263f63;
+        }
+
+        .topbar p {
+            color: #929eb0;
+            font-size: 13px;
+            margin-top: 7px;
+        }
+
+        .customer-label {
+            background: white;
+            color: #3979cf;
+            padding: 11px 17px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        /* WELCOME */
+        .welcome {
+            background: linear-gradient(120deg, #3979cf, #6da2e9);
+            padding: 30px;
+            border-radius: 16px;
+            color: white;
+            margin-bottom: 27px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .welcome::after {
+            content: "";
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            border: 30px solid rgba(255,255,255,.12);
+            border-radius: 50%;
+            right: -35px;
+            top: -70px;
+        }
+
+        .welcome h2 {
+            font-size: 23px;
+            margin-bottom: 11px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .welcome p {
+            font-size: 13px;
+            line-height: 1.8;
+            max-width: 600px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .welcome-button {
+            display: inline-block;
+            background: white;
+            color: #3979cf;
+            padding: 11px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 18px;
+            position: relative;
+            z-index: 1;
+            transition: .2s;
+        }
+
+        .welcome-button:hover {
+            background: #fff0f6;
+            color: #df6d9f;
+        }
+
+        /* SUMMARY */
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 17px;
+            margin-bottom: 28px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 22px;
+            border-radius: 13px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+        }
+
+        .summary-icon {
+            font-size: 25px;
+            margin-bottom: 14px;
+        }
+
+        .summary-card p {
+            color: #8995a8;
+            font-size: 13px;
+            margin-bottom: 9px;
+        }
+
+        .summary-card h2 {
+            color: #3979cf;
+            font-size: 26px;
+        }
+
+        .summary-card:nth-child(2) h2 {
+            color: #df6d9f;
+        }
+
+        .summary-card:nth-child(3) h2 {
+            color: #d69a36;
+        }
+
+        /* SECTION */
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 17px;
+        }
+
+        .section-heading h2 {
+            color: #263f63;
+            font-size: 19px;
+        }
+
+        .section-heading a {
+            color: #3979cf;
+            font-size: 12px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        /* BIKE */
+        .bike-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 30px;
+        }
+
+        .bike-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,.04);
+            transition: .2s;
+        }
+
+        .bike-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 20px rgba(57,121,207,.12);
+        }
+
+        .bike-image {
+            height: 170px;
+            background: #eaf3ff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 65px;
+        }
+
+        .bike-card:nth-child(2) .bike-image {
+            background: #fff0f6;
+        }
+
+        .bike-card:nth-child(3) .bike-image {
+            background: #eef3ff;
+        }
+
+        .bike-info {
+            padding: 18px;
+        }
+
+        .bike-category {
+            display: inline-block;
+            background: #eaf3ff;
+            color: #3979cf;
+            font-size: 10px;
+            padding: 6px 9px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+        }
+
+        .bike-card h3 {
+            font-size: 15px;
+            color: #263f63;
+            margin-bottom: 8px;
+        }
+
+        .bike-info p {
+            color: #8995a8;
+            font-size: 12px;
+            margin-bottom: 13px;
+        }
+
+        .bike-price {
+            color: #df6d9f;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 14px;
+        }
+
+        .bike-button {
+            display: block;
+            text-align: center;
+            background: #3979cf;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: bold;
+            transition: .2s;
+        }
+
+        .bike-button:hover {
+            background: #245da9;
+        }
+
+        /* HISTORY */
+        .content {
+            background: white;
+            padding: 23px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            margin-bottom: 25px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 600px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 14px 13px;
+            text-align: left;
+            border-bottom: 1px solid #edf0f5;
+            font-size: 12px;
+        }
+
+        th {
+            background: #eaf3ff;
+            color: #245da9;
+        }
+
+        td {
+            color: #65738a;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            background: #fff0f6;
+            color: #df6d9f;
+            font-size: 10px;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #8995a8;
+        }
+
+        .footer {
+            text-align: center;
+            color: #9aa5b5;
+            font-size: 12px;
+            margin-top: 30px;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 1050px) {
+            .bike-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 950px) {
+            .summary {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 800px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+
+            .main {
+                margin-left: 0;
+                padding: 20px 15px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 550px) {
+            .summary,
+            .bike-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .welcome {
+                padding: 23px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+
+    <div class="brand">SaVi<span>Ride</span></div>
+    <div class="role">CUSTOMER PANEL</div>
+
+    <div class="menu-title">MENU UTAMA</div>
+
+    <nav class="menu">
+        <a href="index.html" class="active">Dashboard</a>
+        <a href="../sepeda.html">Katalog Sepeda</a>
+        <a href="pesan.html">Pesan Sepeda</a>
+        <a href="riwayat.html">Riwayat Penyewaan</a>
+    </nav>
+
+    <div class="menu-title">AKUN</div>
+
+    <nav class="menu">
+        <a href="../index.html" class="logout">Keluar</a>
+    </nav>
+
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+
+    <header class="topbar">
+        <div>
+            <h1>Dashboard Pelanggan</h1>
+            <p>Selamat datang di layanan penyewaan sepeda SaVi Ride.</p>
+        </div>
+
+        <div class="customer-label">
+            Pelanggan SaVi Ride
+        </div>
+    </header>
+
+    <!-- WELCOME -->
+    <section class="welcome">
+        <h2>Jelajahi Padang dengan Lebih Bebas!</h2>
+
+        <p>
+            Selamat datang di SaVi Ride. Temukan sepeda yang sesuai
+            dengan kebutuhanmu dan nikmati pengalaman bersepeda
+            menjelajahi Kota Padang dengan lebih mudah.
+        </p>
+
+        <a href="../sepeda.html" class="welcome-button">
+            Lihat Katalog Sepeda →
+        </a>
+    </section>
+
+    <!-- SUMMARY -->
+    <section class="summary">
+
+        <div class="summary-card">
+            <div class="summary-icon">🚲</div>
+            <p>Total Penyewaan Saya</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon">⏳</div>
+            <p>Pesanan Diproses</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon">✓</div>
+            <p>Penyewaan Selesai</p>
+            <h2>0</h2>
+        </div>
+
+    </section>
+
+    <!-- BIKE RECOMMENDATION -->
+    <div class="section-heading">
+        <h2>Sepeda Pilihan</h2>
+        <a href="../sepeda.html">Lihat Semua →</a>
+    </div>
+
+    <section class="bike-grid">
+
+        <div class="bike-card">
+            <div class="bike-image">🚵</div>
+
+            <div class="bike-info">
+                <span class="bike-category">Sepeda Gunung</span>
+                <h3>Sepeda Gunung</h3>
+                <p>Sepeda untuk perjalanan dan aktivitas luar ruangan.</p>
+                <div class="bike-price">Rp10.000 / jam</div>
+                <a href="pesan.html" class="bike-button">Pesan Sekarang</a>
+            </div>
+        </div>
+
+        <div class="bike-card">
+            <div class="bike-image">🚲</div>
+
+            <div class="bike-info">
+                <span class="bike-category">Sepeda Lipat</span>
+                <h3>Sepeda Lipat</h3>
+                <p>Sepeda praktis untuk perjalanan santai di perkotaan.</p>
+                <div class="bike-price">Rp8.000 / jam</div>
+                <a href="pesan.html" class="bike-button">Pesan Sekarang</a>
+            </div>
+        </div>
+
+        <div class="bike-card">
+            <div class="bike-image">🚴</div>
+
+            <div class="bike-info">
+                <span class="bike-category">Sepeda Listrik</span>
+                <h3>Sepeda Listrik</h3>
+                <p>Sepeda dengan bantuan tenaga listrik untuk perjalanan.</p>
+                <div class="bike-price">Rp15.000 / jam</div>
+                <a href="pesan.html" class="bike-button">Pesan Sekarang</a>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- HISTORY -->
+    <section class="content">
+
+        <div class="section-heading">
+            <h2>Riwayat Penyewaan Terbaru</h2>
+            <a href="riwayat.html">Lihat Semua →</a>
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Kode Booking</th>
+                        <th>Jenis Sepeda</th>
+                        <th>Tanggal Penyewaan</th>
+                        <th>Total Harga</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="empty">
+                            Belum ada riwayat penyewaan.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+    <footer class="footer">
+        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
+    </footer>
+
+</main>
+
+</body>
+</html>

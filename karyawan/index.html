@@ -1,0 +1,387 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pegawai - SaVi Ride</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f7fc;
+            color: #26344a;
+        }
+
+        .sidebar {
+            width: 245px;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background: white;
+            padding: 27px 18px;
+            box-shadow: 3px 0 15px rgba(0,0,0,.05);
+        }
+
+        .brand {
+            font-size: 25px;
+            font-weight: bold;
+            color: #3979cf;
+        }
+
+        .brand span {
+            color: #ef8eb8;
+        }
+
+        .role {
+            color: #8995a8;
+            font-size: 12px;
+            margin-top: 7px;
+            margin-bottom: 35px;
+        }
+
+        .menu-title {
+            color: #a0aabb;
+            font-size: 11px;
+            font-weight: bold;
+            margin: 20px 0 12px;
+        }
+
+        .menu a {
+            display: block;
+            padding: 12px 13px;
+            margin-bottom: 7px;
+            text-decoration: none;
+            color: #65738a;
+            border-radius: 9px;
+            font-size: 14px;
+        }
+
+        .menu a:hover,
+        .menu a.active {
+            background: #eaf3ff;
+            color: #3979cf;
+            font-weight: bold;
+        }
+
+        .main {
+            margin-left: 245px;
+            padding: 30px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 28px;
+        }
+
+        .topbar h1 {
+            font-size: 24px;
+            color: #263f63;
+        }
+
+        .employee-label {
+            background: white;
+            color: #3979cf;
+            padding: 11px 17px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .welcome {
+            background: linear-gradient(120deg, #3979cf, #6da2e9);
+            padding: 27px;
+            border-radius: 16px;
+            color: white;
+            margin-bottom: 25px;
+        }
+
+        .welcome h2 {
+            font-size: 23px;
+            margin-bottom: 10px;
+        }
+
+        .welcome p {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .summary,
+        .quick-menu {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 17px;
+            margin-bottom: 27px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 22px;
+            border-radius: 13px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+        }
+
+        .summary-card p {
+            color: #8995a8;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .summary-card h2 {
+            color: #3979cf;
+            font-size: 27px;
+        }
+
+        .summary-card:nth-child(2) h2 {
+            color: #df6d9f;
+        }
+
+        .summary-card:nth-child(3) h2 {
+            color: #d69a36;
+        }
+
+        .quick-card {
+            background: white;
+            padding: 22px;
+            border-radius: 13px;
+            text-decoration: none;
+            color: #26344a;
+            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            transition: .2s;
+        }
+
+        .quick-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 20px rgba(57,121,207,.12);
+        }
+
+        .quick-icon {
+            font-size: 28px;
+            margin-bottom: 13px;
+        }
+
+        .quick-card h3 {
+            font-size: 15px;
+            color: #263f63;
+            margin-bottom: 8px;
+        }
+
+        .quick-card p {
+            color: #8995a8;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .content {
+            background: white;
+            padding: 23px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+        }
+
+        .content h2 {
+            color: #263f63;
+            font-size: 19px;
+            margin-bottom: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 650px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 14px 13px;
+            text-align: left;
+            border-bottom: 1px solid #edf0f5;
+            font-size: 13px;
+        }
+
+        th {
+            background: #eaf3ff;
+            color: #245da9;
+        }
+
+        td {
+            color: #65738a;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            background: #fff0f6;
+            color: #df6d9f;
+            font-size: 11px;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #8995a8;
+        }
+
+        .footer {
+            text-align: center;
+            color: #9aa5b5;
+            font-size: 12px;
+            margin-top: 30px;
+        }
+
+        @media (max-width: 950px) {
+            .summary, .quick-menu {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 800px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+
+            .main {
+                margin-left: 0;
+                padding: 20px 15px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 550px) {
+            .summary, .quick-menu {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <div class="brand">SaVi<span>Ride</span></div>
+    <div class="role">EMPLOYEE PANEL</div>
+
+    <div class="menu-title">MENU UTAMA</div>
+
+    <nav class="menu">
+        <a href="index.html" class="active">Dashboard</a>
+        <a href="penyewaan.html">Data Penyewaan</a>
+        <a href="sepeda.html">Data Sepeda</a>
+        <a href="pelanggan.html">Data Pelanggan</a>
+    </nav>
+
+    <div class="menu-title">AKUN</div>
+
+    <nav class="menu">
+        <a href="../index.html">Keluar</a>
+    </nav>
+</aside>
+
+<main class="main">
+
+    <header class="topbar">
+        <h1>Dashboard Pegawai</h1>
+        <div class="employee-label">Pegawai SaVi Ride</div>
+    </header>
+
+    <section class="welcome">
+        <h2>Selamat Datang di Dashboard Pegawai!</h2>
+        <p>
+            Kelola aktivitas operasional penyewaan sepeda SaVi Ride.
+            Pantau informasi pemesanan, kondisi sepeda, dan data pelanggan
+            melalui halaman ini.
+        </p>
+    </section>
+
+    <section class="summary">
+        <div class="summary-card">
+            <p>Total Penyewaan</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="summary-card">
+            <p>Menunggu Pembayaran</p>
+            <h2>0</h2>
+        </div>
+
+        <div class="summary-card">
+            <p>Total Sepeda</p>
+            <h2>6</h2>
+        </div>
+    </section>
+
+    <section class="quick-menu">
+        <a href="penyewaan.html" class="quick-card">
+            <div class="quick-icon">📋</div>
+            <h3>Data Penyewaan</h3>
+            <p>Lihat daftar pemesanan sepeda pelanggan.</p>
+        </a>
+
+        <a href="sepeda.html" class="quick-card">
+            <div class="quick-icon">🚲</div>
+            <h3>Data Sepeda</h3>
+            <p>Pantau informasi dan kondisi sepeda.</p>
+        </a>
+
+        <a href="pelanggan.html" class="quick-card">
+            <div class="quick-icon">👥</div>
+            <h3>Data Pelanggan</h3>
+            <p>Lihat informasi pelanggan SaVi Ride.</p>
+        </a>
+    </section>
+
+    <section class="content">
+        <h2>Lima Penyewaan Terbaru</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Kode Booking</th>
+                        <th>Nama Pelanggan</th>
+                        <th>Tanggal Pesan</th>
+                        <th>Total Sewa</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="empty">
+                            Belum ada data penyewaan.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer class="footer">
+        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
+    </footer>
+
+</main>
+
+</body>
+</html>

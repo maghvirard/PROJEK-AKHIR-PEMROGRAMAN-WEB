@@ -1,11 +1,10 @@
-
 <?php
 session_start();
 
 require_once "../config/database.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: ../index.html");
+    header("Location: ../login.php");
     exit;
 }
 
@@ -16,7 +15,6 @@ if ($email === "" || $password === "") {
     die("Email dan password wajib diisi.");
 }
 
-// Mencari akun berdasarkan email
 $stmt = mysqli_prepare(
     $conn,
     "SELECT id_user, nama, email, password, role, status
@@ -24,6 +22,10 @@ $stmt = mysqli_prepare(
      WHERE email = ?
      LIMIT 1"
 );
+
+if (!$stmt) {
+    die("Terjadi kesalahan saat memeriksa akun.");
+}
 
 mysqli_stmt_bind_param($stmt, "s", $email);
 mysqli_stmt_execute($stmt);
@@ -33,7 +35,6 @@ $user = mysqli_fetch_assoc($result);
 
 mysqli_stmt_close($stmt);
 
-// Memeriksa akun dan password
 if (!$user || !password_verify($password, $user["password"])) {
     die("Email atau password salah.");
 }
@@ -42,7 +43,6 @@ if ($user["status"] !== "aktif") {
     die("Akun sedang tidak aktif.");
 }
 
-// Menyimpan informasi login ke session
 session_regenerate_id(true);
 
 $_SESSION["id_user"] = $user["id_user"];
@@ -50,13 +50,14 @@ $_SESSION["nama"] = $user["nama"];
 $_SESSION["email"] = $user["email"];
 $_SESSION["role"] = $user["role"];
 
-// Mengarahkan pengguna berdasarkan peran
 if ($user["role"] === "admin") {
-    header("Location: ../admin/dashboard.php");
+    header("Location: ../admin/index.php");
 } elseif ($user["role"] === "karyawan") {
     header("Location: ../karyawan/dashboard.php");
-} else {
+} elseif ($user["role"] === "penyewa") {
     header("Location: ../penyewa/dashboard.php");
+} else {
+    die("Role akun tidak dikenali.");
 }
 
 exit;
