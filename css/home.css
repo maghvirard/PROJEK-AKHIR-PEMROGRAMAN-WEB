@@ -721,54 +721,6 @@ body > footer p {
     object-position: center;
 }
 
-/* TOMBOL AUTENTIKASI NAVBAR */
-.nav-actions {
-    gap: 9px;
-}
-
-.auth-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 11px 16px;
-    border: 1px solid #3979cf;
-    border-radius: 30px;
-    color: #3979cf;
-    font-size: 13px;
-    font-weight: 600;
-    transition: .3s;
-}
-
-.auth-link:hover {
-    background: #eaf3ff;
-}
-
-.auth-register {
-    color: #fff;
-    background: #ef8eb8;
-    border-color: #ef8eb8;
-}
-
-.auth-register:hover {
-    background: #df6d9f;
-}
-
-@media (max-width: 700px) {
-    .nav-actions {
-        gap: 5px;
-    }
-
-    .auth-link {
-        padding: 8px 9px;
-        font-size: 10px;
-    }
-
-    .nav-actions .btn-primary {
-        padding: 9px 10px;
-        font-size: 10px;
-    }
-}
-
 /* PERBAIKAN JARAK TEKS BERANDA */
 .hero h1 {
     display: block;
@@ -815,4 +767,5 @@ body > footer p {
     display: block;
     margin-top: 8px;
 }
+
 
