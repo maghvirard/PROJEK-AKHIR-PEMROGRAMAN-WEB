@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Form pendaftaran pelanggan SaVi Ride.
 // Proses registrasi tetap ditangani oleh actions/register.php.
 ?>
@@ -13,6 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/register.css">
 </head>
 <body class="register-page">
     <header class="register-header">
@@ -64,7 +65,8 @@
     </main>
 
     <footer class="register-footer">
-        © 2026 SaVi Ride. All rights reserved.
+        Â© 2026 SaVi Ride. All rights reserved.
     </footer>
 </body>
 </html>
+
