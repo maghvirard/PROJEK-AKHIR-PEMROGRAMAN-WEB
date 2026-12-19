@@ -1,4 +1,4 @@
-﻿
+
 <?php
 
 require_once "../includes/auth.php";
@@ -107,34 +107,7 @@ if (!$mime_penyewa || !$mime_karyawan) {
     die("Tanda tangan harus berupa PNG/JPG dan maksimal 2 MB.");
 }
 
-// Siapkan folder tanda tangan
-$folder = dirname(__DIR__) . "/uploads/tanda_tangan/";
-
-if (!is_dir($folder)) {
-    if (!mkdir($folder, 0755, true) && !is_dir($folder)) {
-        error_log("Gagal membuat folder tanda tangan: " . $folder);
-        die("Folder tanda tangan gagal dibuat. Periksa izin hosting.");
-    }
-}
-
-// Uji kemampuan membuat file langsung di folder tujuan
-$file_uji = $folder . ".uji_ttd_" . bin2hex(random_bytes(8));
-
-$handle_uji = @fopen($file_uji, "x");
-
-if ($handle_uji === false) {
-    error_log("Folder tanda tangan tidak dapat digunakan: " . $folder);
-    die("Folder tanda tangan tidak dapat digunakan untuk menyimpan file.");
-}
-
-fclose($handle_uji);
-
-if (!@unlink($file_uji)) {
-    error_log("Gagal menghapus file pengujian tanda tangan: " . $file_uji);
-    die("Gagal membersihkan file pengujian tanda tangan.");
-}
-
-// Buat nama file unik
+// Buat nama file unik sebagai identitas gambar
 $nama_penyewa = "penyewa_" . $id_booking_item . "_" .
     bin2hex(random_bytes(8)) .
     ($mime_penyewa === "image/png" ? ".png" : ".jpg");
@@ -143,11 +116,13 @@ $nama_karyawan = "karyawan_" . $id_booking_item . "_" .
     bin2hex(random_bytes(8)) .
     ($mime_karyawan === "image/png" ? ".png" : ".jpg");
 
-$path_penyewa = $folder . $nama_penyewa;
-$path_karyawan = $folder . $nama_karyawan;
+// Baca isi gambar dari file upload sementara PHP
+$data_penyewa = file_get_contents($_FILES["ttd_penyewa"]["tmp_name"]);
+$data_karyawan = file_get_contents($_FILES["ttd_karyawan"]["tmp_name"]);
 
-$file_penyewa_tersimpan = false;
-$file_karyawan_tersimpan = false;
+if ($data_penyewa === false || $data_karyawan === false) {
+    die("Gagal membaca gambar tanda tangan.");
+}
 
 try {
 
@@ -265,71 +240,61 @@ try {
         throw new Exception("Sepeda sudah diserahkan sebelumnya.");
     }
 
-    // Simpan tanda tangan penyewa
-    if (!move_uploaded_file(
-        $_FILES["ttd_penyewa"]["tmp_name"],
-        $path_penyewa
-    )) {
-        throw new Exception("Gagal menyimpan tanda tangan penyewa.");
-    }
-
-    $file_penyewa_tersimpan = true;
-
-    // Simpan tanda tangan karyawan
-    if (!move_uploaded_file(
-        $_FILES["ttd_karyawan"]["tmp_name"],
-        $path_karyawan
-    )) {
-        throw new Exception("Gagal menyimpan tanda tangan karyawan.");
-    }
-
-    $file_karyawan_tersimpan = true;
-
-    // Simpan tanda tangan ke database
+    // Simpan tanda tangan penyewa dan karyawan ke MySQL
     $stmt = mysqli_prepare($conn, "
         INSERT INTO digital_signatures (
             id_booking,
+            id_booking_item,
             id_user,
             jenis_penanda_tangan,
-            file_tanda_tangan
+            file_tanda_tangan,
+            data_tanda_tangan,
+            mime_tanda_tangan
         )
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     ");
 
+    if (!$stmt) {
+        throw new Exception("Gagal menyiapkan penyimpanan tanda tangan.");
+    }
+
     $jenis = "penyewa";
-    $id_penyewa = (int) $booking["id_user"];
+    $id_penanda_tangan = (int) $booking["id_user"];
+    $nama_ttd = $nama_penyewa;
+    $data_ttd = "";
+    $mime_ttd = $mime_penyewa;
 
     mysqli_stmt_bind_param(
         $stmt,
-        "iiss",
+        "iiissbs",
         $id_booking,
-        $id_penyewa,
+        $id_booking_item,
+        $id_penanda_tangan,
         $jenis,
-        $nama_penyewa
+        $nama_ttd,
+        $data_ttd,
+        $mime_ttd
     );
+
+    mysqli_stmt_send_long_data($stmt, 5, $data_penyewa);
 
     if (!mysqli_stmt_execute($stmt)) {
         throw new Exception("Gagal menyimpan tanda tangan penyewa.");
     }
 
     $jenis = "karyawan";
+    $id_penanda_tangan = $id_user;
+    $nama_ttd = $nama_karyawan;
+    $mime_ttd = $mime_karyawan;
 
-    mysqli_stmt_bind_param(
-        $stmt,
-        "iiss",
-        $id_booking,
-        $id_user,
-        $jenis,
-        $nama_karyawan
-    );
+    mysqli_stmt_send_long_data($stmt, 5, $data_karyawan);
 
     if (!mysqli_stmt_execute($stmt)) {
         throw new Exception("Gagal menyimpan tanda tangan karyawan.");
     }
 
     mysqli_stmt_close($stmt);
-
-    // Simpan data serah terima
+// Simpan data serah terima
     $stmt = mysqli_prepare($conn, "
         INSERT INTO rental_handovers (
             id_booking_item,
@@ -488,16 +453,7 @@ try {
 
     mysqli_rollback($conn);
 
-    // Hapus file tanda tangan jika transaksi gagal
-    if ($file_penyewa_tersimpan && file_exists($path_penyewa)) {
-        @unlink($path_penyewa);
-    }
-
-    if ($file_karyawan_tersimpan && file_exists($path_karyawan)) {
-        @unlink($path_karyawan);
-    }
-
-    error_log("Serah terima gagal: " . $e->getMessage());
+        error_log("Serah terima gagal: " . $e->getMessage());
 
     die(
         "Serah terima gagal: " .

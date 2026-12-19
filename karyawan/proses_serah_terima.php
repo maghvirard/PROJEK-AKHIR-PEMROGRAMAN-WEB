@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 require_once "../includes/csrf.php";
@@ -17,7 +17,7 @@ $stmt = mysqli_prepare($conn, "
     FROM bookings b
     INNER JOIN users u ON b.id_user = u.id_user
     WHERE b.id_booking = ?
-      AND b.status = 'dikonfirmasi'
+      AND b.status IN ('dikonfirmasi', 'berlangsung')
     LIMIT 1
 ");
 
@@ -525,6 +525,37 @@ $jumlahItem = mysqli_num_rows($items);
             font-weight: 600;
         }
 
+        .signature-preview {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 15px;
+            margin-top: 16px;
+        }
+
+        .signature-card {
+            padding: 14px;
+            border: 1px solid #edf1f7;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .signature-card strong {
+            display: block;
+            margin-bottom: 10px;
+            color: #53657c;
+            font-size: 11px;
+        }
+
+        .signature-card img {
+            display: block;
+            width: 100%;
+            height: 110px;
+            object-fit: contain;
+            border: 1px solid #edf1f7;
+            border-radius: 8px;
+            background: #fff;
+        }
+
         .empty-box {
             padding: 25px;
             border: 1px dashed #dce5f0;
@@ -787,6 +818,24 @@ $jumlahItem = mysqli_num_rows($items);
                             <div class="completed-box">
                                 <span>✓</span>
                                 <span>Sepeda ini sudah diserahkan.</span>
+                            </div>
+
+                            <div class="signature-preview">
+                                <div class="signature-card">
+                                    <strong>Tanda Tangan Penyewa</strong>
+                                    <img
+                                        src="tampilkan_tanda_tangan.php?id_booking_item=<?= (int) $item['id_booking_item'] ?>&jenis=penyewa"
+                                        alt="Tanda tangan penyewa"
+                                    >
+                                </div>
+
+                                <div class="signature-card">
+                                    <strong>Tanda Tangan Karyawan</strong>
+                                    <img
+                                        src="tampilkan_tanda_tangan.php?id_booking_item=<?= (int) $item['id_booking_item'] ?>&jenis=karyawan"
+                                        alt="Tanda tangan karyawan"
+                                    >
+                                </div>
                             </div>
 
                         <?php else: ?>
