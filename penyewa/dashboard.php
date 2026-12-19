@@ -273,7 +273,6 @@ $email = $_SESSION["email"] ?? "";
     </a>
 
     <div class="nav-links">
-        <a href="../index.html">Beranda</a>
         <a href="daftar_sepeda.php">Sepeda</a>
         <a href="riwayat.php">Riwayat</a>
         <a href="../actions/logout.php" class="logout">Logout</a>
@@ -377,6 +376,7 @@ $email = $_SESSION["email"] ?? "";
 
 </body>
 </html>
+
 
 
 
