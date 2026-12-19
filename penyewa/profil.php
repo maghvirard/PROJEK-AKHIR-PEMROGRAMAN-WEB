@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 
@@ -180,7 +180,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                         $tujuan = $folderUpload . "/" . $namaFile;
 
-                        if (move_uploaded_file($tmp, $tujuan)) {
+                        $berhasilPindah = move_uploaded_file($tmp, $tujuan);
+
+                        if (!$berhasilPindah) {
+                            error_log(
+                                "[SaViRide Upload Profil] " .
+                                "folder=" . $folderUpload .
+                                " exists=" . (is_dir($folderUpload) ? "yes" : "no") .
+                                " writable=" . (is_writable($folderUpload) ? "yes" : "no") .
+                                " tmp_exists=" . (is_uploaded_file($tmp) ? "yes" : "no") .
+                                " open_basedir=" . ini_get("open_basedir")
+                            );
+                        }
+
+                        if ($berhasilPindah) {
                             $fotoBaru = "uploads/profil/" . $namaFile;
                             $fileFotoBaru = $tujuan;
                         } else {
@@ -742,7 +755,7 @@ footer {
 </main>
 
 <footer>
-    &copy; 2026 SaVi Ride · Padang Bike Rental
+    &copy; 2026 SaVi Ride Â· Padang Bike Rental
 </footer>
 
 <script>
