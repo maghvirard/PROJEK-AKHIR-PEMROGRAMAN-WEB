@@ -117,11 +117,24 @@ if (!is_dir($folder)) {
     }
 }
 
-if (!is_writable($folder)) {
-    error_log("Folder tanda tangan tidak dapat ditulis: " . $folder);
-    die("Folder tanda tangan tidak memiliki izin penyimpanan.");
+// Uji kemampuan membuat file langsung di folder tujuan
+$file_uji = $folder . ".uji_ttd_" . bin2hex(random_bytes(8));
+
+$handle_uji = @fopen($file_uji, "x");
+
+if ($handle_uji === false) {
+    error_log("Folder tanda tangan tidak dapat digunakan: " . $folder);
+    die("Folder tanda tangan tidak dapat digunakan untuk menyimpan file.");
 }
 
+fclose($handle_uji);
+
+if (!@unlink($file_uji)) {
+    error_log("Gagal menghapus file pengujian tanda tangan: " . $file_uji);
+    die("Gagal membersihkan file pengujian tanda tangan.");
+}
+
+// Buat nama file unik
 $nama_penyewa = "penyewa_" . $id_booking_item . "_" .
     bin2hex(random_bytes(8)) .
     ($mime_penyewa === "image/png" ? ".png" : ".jpg");
@@ -142,7 +155,12 @@ try {
 
     // Kunci booking dan periksa statusnya
     $stmt = mysqli_prepare($conn, "
-        SELECT id_booking, id_user, status
+        SELECT
+            id_booking,
+            id_user,
+            status,
+            total_harga,
+            total_deposit
         FROM bookings
         WHERE id_booking = ?
         FOR UPDATE
@@ -164,7 +182,6 @@ try {
     }
 
     // Periksa pembayaran yang berhasil
-    // Gunakan kolom jumlah_bayar sesuai struktur tabel payments
     $stmt = mysqli_prepare($conn, "
         SELECT COALESCE(SUM(jumlah_bayar), 0) AS total_bayar
         FROM payments
@@ -473,12 +490,14 @@ try {
 
     // Hapus file tanda tangan jika transaksi gagal
     if ($file_penyewa_tersimpan && file_exists($path_penyewa)) {
-        unlink($path_penyewa);
+        @unlink($path_penyewa);
     }
 
     if ($file_karyawan_tersimpan && file_exists($path_karyawan)) {
-        unlink($path_karyawan);
+        @unlink($path_karyawan);
     }
+
+    error_log("Serah terima gagal: " . $e->getMessage());
 
     die(
         "Serah terima gagal: " .
