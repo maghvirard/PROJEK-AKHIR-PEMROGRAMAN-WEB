@@ -1,4 +1,4 @@
-
+﻿
 <?php
 
 require_once "../includes/auth.php";
@@ -108,10 +108,18 @@ if (!$mime_penyewa || !$mime_karyawan) {
 }
 
 // Siapkan folder tanda tangan
-$folder = "../uploads/tanda_tangan/";
+$folder = dirname(__DIR__) . "/uploads/tanda_tangan/";
 
-if (!is_dir($folder) && !mkdir($folder, 0755, true)) {
-    die("Folder tanda tangan gagal dibuat.");
+if (!is_dir($folder)) {
+    if (!mkdir($folder, 0755, true) && !is_dir($folder)) {
+        error_log("Gagal membuat folder tanda tangan: " . $folder);
+        die("Folder tanda tangan gagal dibuat. Periksa izin hosting.");
+    }
+}
+
+if (!is_writable($folder)) {
+    error_log("Folder tanda tangan tidak dapat ditulis: " . $folder);
+    die("Folder tanda tangan tidak memiliki izin penyimpanan.");
 }
 
 $nama_penyewa = "penyewa_" . $id_booking_item . "_" .
