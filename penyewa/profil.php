@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
 
@@ -14,27 +14,13 @@ function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
 }
 
-function fotoValid($path) {
-    return is_string($path) &&
-        preg_match('/\Auploads\/profil\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)\z/i', $path);
-}
-
-function hapusFileFoto($path) {
-    if (fotoValid($path)) {
-        $file = __DIR__ . "/../" . $path;
-        if (is_file($file)) {
-            unlink($file);
-        }
-    }
-}
-
 $errors = [];
 $pesan = "";
 
 // Ambil data akun
 $stmt = mysqli_prepare(
     $conn,
-    "SELECT nama, email, no_hp, status, foto_profil
+    "SELECT nama, email, no_hp, status
      FROM users
      WHERE id_user = ? AND role = 'penyewa'
      LIMIT 1"
@@ -42,14 +28,7 @@ $stmt = mysqli_prepare(
 
 mysqli_stmt_bind_param($stmt, "i", $id_user);
 mysqli_stmt_execute($stmt);
-mysqli_stmt_bind_result(
-    $stmt,
-    $nama,
-    $email,
-    $no_hp,
-    $status,
-    $foto_profil
-);
+mysqli_stmt_bind_result($stmt, $nama, $email, $no_hp, $status);
 
 if (!mysqli_stmt_fetch($stmt)) {
     mysqli_stmt_close($stmt);
@@ -59,200 +38,89 @@ mysqli_stmt_close($stmt);
 
 // Proses formulir
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
     $token = $_POST["csrf_token"] ?? "";
 
     if (!hash_equals($_SESSION["csrf_profil"], $token)) {
         $errors[] = "Permintaan tidak valid. Muat ulang halaman.";
     } else {
+        $namaBaru = trim($_POST["nama"] ?? "");
+        $emailBaru = trim($_POST["email"] ?? "");
+        $hpBaru = trim($_POST["no_hp"] ?? "");
 
-        $aksi = $_POST["aksi"] ?? "simpan";
+        if ($namaBaru === "" || strlen($namaBaru) > 100) {
+            $errors[] = "Nama wajib diisi dan maksimal 100 karakter.";
+        }
 
-        // HAPUS FOTO
-        if ($aksi === "hapus_foto") {
+        if (
+            !filter_var($emailBaru, FILTER_VALIDATE_EMAIL) ||
+            strlen($emailBaru) > 100
+        ) {
+            $errors[] = "Alamat email tidak valid.";
+        }
 
-            $hapus = mysqli_prepare(
+        if (strlen($hpBaru) > 20) {
+            $errors[] = "Nomor HP maksimal 20 karakter.";
+        }
+
+        // Periksa email agar tidak digunakan akun lain
+        if (empty($errors)) {
+            $cek = mysqli_prepare(
                 $conn,
-                "UPDATE users SET foto_profil = NULL
+                "SELECT id_user FROM users
+                 WHERE email = ? AND id_user <> ?
+                 LIMIT 1"
+            );
+
+            mysqli_stmt_bind_param($cek, "si", $emailBaru, $id_user);
+            mysqli_stmt_execute($cek);
+            mysqli_stmt_store_result($cek);
+
+            if (mysqli_stmt_num_rows($cek) > 0) {
+                $errors[] = "Email sudah digunakan akun lain.";
+            }
+
+            mysqli_stmt_close($cek);
+        }
+
+        // Simpan profil
+        if (empty($errors)) {
+            $update = mysqli_prepare(
+                $conn,
+                "UPDATE users
+                 SET nama = ?, email = ?, no_hp = ?
                  WHERE id_user = ? AND role = 'penyewa'"
             );
 
-            mysqli_stmt_bind_param($hapus, "i", $id_user);
+            mysqli_stmt_bind_param(
+                $update,
+                "sssi",
+                $namaBaru,
+                $emailBaru,
+                $hpBaru,
+                $id_user
+            );
 
-            if (mysqli_stmt_execute($hapus)) {
-                mysqli_stmt_close($hapus);
-                hapusFileFoto($foto_profil);
+            if (mysqli_stmt_execute($update)) {
+                mysqli_stmt_close($update);
 
+                $_SESSION["nama"] = $namaBaru;
+                $_SESSION["email"] = $emailBaru;
                 $_SESSION["csrf_profil"] = bin2hex(random_bytes(32));
 
-                header("Location: profil.php?foto_dihapus=1");
+                header("Location: profil.php?berhasil=1");
                 exit;
             }
 
-            mysqli_stmt_close($hapus);
-            $errors[] = "Foto profil gagal dihapus.";
-
-        } else {
-
-            $namaBaru = trim($_POST["nama"] ?? "");
-            $emailBaru = trim($_POST["email"] ?? "");
-            $hpBaru = trim($_POST["no_hp"] ?? "");
-            $fotoBaru = $foto_profil;
-
-            if ($namaBaru === "" || strlen($namaBaru) > 100) {
-                $errors[] = "Nama wajib diisi dan maksimal 100 karakter.";
-            }
-
-            if (
-                !filter_var($emailBaru, FILTER_VALIDATE_EMAIL) ||
-                strlen($emailBaru) > 100
-            ) {
-                $errors[] = "Alamat email tidak valid.";
-            }
-
-            if (strlen($hpBaru) > 20) {
-                $errors[] = "Nomor HP maksimal 20 karakter.";
-            }
-
-            // Periksa email agar tidak digunakan akun lain
-            if (empty($errors)) {
-                $cek = mysqli_prepare(
-                    $conn,
-                    "SELECT id_user FROM users
-                     WHERE email = ? AND id_user <> ?
-                     LIMIT 1"
-                );
-
-                mysqli_stmt_bind_param($cek, "si", $emailBaru, $id_user);
-                mysqli_stmt_execute($cek);
-                mysqli_stmt_store_result($cek);
-
-                if (mysqli_stmt_num_rows($cek) > 0) {
-                    $errors[] = "Email sudah digunakan akun lain.";
-                }
-
-                mysqli_stmt_close($cek);
-            }
-
-            // Proses unggah foto jika ada file baru
-            $fileFotoBaru = null;
-
-            if (
-                empty($errors) &&
-                isset($_FILES["foto_profil"]) &&
-                $_FILES["foto_profil"]["error"] !== UPLOAD_ERR_NO_FILE
-            ) {
-                $uploadError = $_FILES["foto_profil"]["error"];
-
-                if ($uploadError !== UPLOAD_ERR_OK) {
-                    $errors[] = "Foto gagal diunggah. Periksa ukuran file.";
-                } elseif ($_FILES["foto_profil"]["size"] > 2 * 1024 * 1024) {
-                    $errors[] = "Ukuran foto maksimal 2 MB.";
-                } else {
-                    $tmp = $_FILES["foto_profil"]["tmp_name"];
-
-                    $finfo = new finfo(FILEINFO_MIME_TYPE);
-                    $mime = $finfo->file($tmp);
-
-                    $tipeDiizinkan = [
-                        "image/jpeg" => "jpg",
-                        "image/png" => "png",
-                        "image/webp" => "webp"
-                    ];
-
-                    $infoGambar = @getimagesize($tmp);
-
-                    if (
-                        !isset($tipeDiizinkan[$mime]) ||
-                        $infoGambar === false ||
-                        $infoGambar["mime"] !== $mime
-                    ) {
-                        $errors[] = "Format foto harus JPG, PNG, atau WebP.";
-                    } else {
-                        $ekstensi = $tipeDiizinkan[$mime];
-                        $namaFile = bin2hex(random_bytes(16)) . "." . $ekstensi;
-
-                        $folderUpload = __DIR__ . "/../uploads/profil";
-
-                        if (!is_dir($folderUpload)) {
-                            mkdir($folderUpload, 0755, true);
-                        }
-
-                        $tujuan = $folderUpload . "/" . $namaFile;
-
-                        $berhasilPindah = move_uploaded_file($tmp, $tujuan);
-
-                        if (!$berhasilPindah) {
-                            error_log(
-                                "[SaViRide Upload Profil] " .
-                                "folder=" . $folderUpload .
-                                " exists=" . (is_dir($folderUpload) ? "yes" : "no") .
-                                " writable=" . (is_writable($folderUpload) ? "yes" : "no") .
-                                " tmp_exists=" . (is_uploaded_file($tmp) ? "yes" : "no") .
-                                " open_basedir=" . ini_get("open_basedir")
-                            );
-                        }
-
-                        if ($berhasilPindah) {
-                            $fotoBaru = "uploads/profil/" . $namaFile;
-                            $fileFotoBaru = $tujuan;
-                        } else {
-                            $errors[] = "Foto gagal disimpan ke folder upload.";
-                        }
-                    }
-                }
-            }
-
-            // Simpan profil
-            if (empty($errors)) {
-                $update = mysqli_prepare(
-                    $conn,
-                    "UPDATE users
-                     SET nama = ?, email = ?, no_hp = ?, foto_profil = ?
-                     WHERE id_user = ? AND role = 'penyewa'"
-                );
-
-                mysqli_stmt_bind_param(
-                    $update,
-                    "ssssi",
-                    $namaBaru,
-                    $emailBaru,
-                    $hpBaru,
-                    $fotoBaru,
-                    $id_user
-                );
-
-                if (mysqli_stmt_execute($update)) {
-                    mysqli_stmt_close($update);
-
-                    if ($fileFotoBaru !== null) {
-                        hapusFileFoto($foto_profil);
-                    }
-
-                    $_SESSION["nama"] = $namaBaru;
-                    $_SESSION["email"] = $emailBaru;
-                    $_SESSION["csrf_profil"] = bin2hex(random_bytes(32));
-
-                    header("Location: profil.php?berhasil=1");
-                    exit;
-                }
-
-                mysqli_stmt_close($update);
-
-                if ($fileFotoBaru !== null && is_file($fileFotoBaru)) {
-                    unlink($fileFotoBaru);
-                }
-
-                $errors[] = "Profil gagal diperbarui.";
-            }
+            mysqli_stmt_close($update);
+            $errors[] = "Profil gagal diperbarui.";
         }
     }
 }
 
-// Ambil data terbaru setelah proses
+// Ambil data terbaru
 $stmt = mysqli_prepare(
     $conn,
-    "SELECT nama, email, no_hp, status, foto_profil
+    "SELECT nama, email, no_hp, status
      FROM users
      WHERE id_user = ? AND role = 'penyewa'
      LIMIT 1"
@@ -260,29 +128,14 @@ $stmt = mysqli_prepare(
 
 mysqli_stmt_bind_param($stmt, "i", $id_user);
 mysqli_stmt_execute($stmt);
-mysqli_stmt_bind_result(
-    $stmt,
-    $nama,
-    $email,
-    $no_hp,
-    $status,
-    $foto_profil
-);
+mysqli_stmt_bind_result($stmt, $nama, $email, $no_hp, $status);
 mysqli_stmt_fetch($stmt);
 mysqli_stmt_close($stmt);
 
 if (isset($_GET["berhasil"])) {
     $pesan = "Profil berhasil diperbarui.";
-} elseif (isset($_GET["foto_dihapus"])) {
-    $pesan = "Foto profil berhasil dihapus.";
 }
-
-$fotoUrl = fotoValid($foto_profil)
-    ? "../" . $foto_profil
-    : "";
-?>
-
-<!DOCTYPE html>
+?><!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
@@ -631,7 +484,7 @@ footer {
 
     <div class="heading">
         <h1>Profil Saya</h1>
-        <p>Kelola informasi akun dan foto profil SaVi Ride.</p>
+        <p>Kelola informasi akun SaVi Ride.</p>
     </div>
 
     <section class="profile-card">
@@ -639,12 +492,8 @@ footer {
         <div class="identity">
 
             <div class="photo-area">
-                <div class="avatar" id="avatarPreview">
-                    <?php if ($fotoUrl !== ""): ?>
-                        <img src="<?php echo e($fotoUrl); ?>" alt="Foto profil">
-                    <?php else: ?>
-                        <?php echo e(strtoupper(substr($nama, 0, 1))); ?>
-                    <?php endif; ?>
+                <div class="avatar">
+                    <?php echo e(strtoupper(substr($nama, 0, 1))); ?>
                 </div>
             </div>
 
@@ -673,21 +522,11 @@ footer {
 
         <h3 class="section-title">Informasi Pribadi</h3>
 
-        <form method="POST" action="profil.php" enctype="multipart/form-data">
+        <form method="POST" action="profil.php">
 
             <input type="hidden" name="csrf_token" value="<?php echo e($_SESSION["csrf_profil"]); ?>">
             <input type="hidden" name="aksi" value="simpan">
 
-            <div class="form-group">
-                <label for="foto_profil">Foto Profil</label>
-                <input
-                    type="file"
-                    id="foto_profil"
-                    name="foto_profil"
-                    accept="image/jpeg,image/png,image/webp"
-                >
-                <span class="hint">Format JPG, PNG, atau WebP. Maksimal 2 MB.</span>
-            </div>
 
             <div class="form-group">
                 <label for="nama">Nama Lengkap</label>
@@ -737,18 +576,6 @@ footer {
 
         </form>
 
-        <?php if ($fotoUrl !== ""): ?>
-            <form method="POST" action="profil.php" style="margin-top:12px;"
-                  onsubmit="return confirm('Yakin ingin menghapus foto profil?');">
-
-                <input type="hidden" name="csrf_token" value="<?php echo e($_SESSION["csrf_profil"]); ?>">
-                <input type="hidden" name="aksi" value="hapus_foto">
-
-                <button type="submit" class="btn danger">
-                    Hapus Foto Profil
-                </button>
-            </form>
-        <?php endif; ?>
 
     </section>
 
@@ -758,42 +585,7 @@ footer {
     &copy; 2026 SaVi Ride Â· Padang Bike Rental
 </footer>
 
-<script>
-const inputFoto = document.getElementById("foto_profil");
-const avatar = document.getElementById("avatarPreview");
 
-inputFoto.addEventListener("change", function () {
-    const file = this.files[0];
-
-    if (!file) return;
-
-    if (file.size > 2 * 1024 * 1024) {
-        alert("Ukuran foto maksimal 2 MB.");
-        this.value = "";
-        return;
-    }
-
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-
-    if (!allowed.includes(file.type)) {
-        alert("Pilih foto JPG, PNG, atau WebP.");
-        this.value = "";
-        return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = function (event) {
-        avatar.innerHTML = "";
-        const img = document.createElement("img");
-        img.src = event.target.result;
-        img.alt = "Pratinjau foto profil";
-        avatar.appendChild(img);
-    };
-
-    reader.readAsDataURL(file);
-});
-</script>
 
 </body>
 </html>
