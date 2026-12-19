@@ -1,3 +1,4 @@
+
 <?php
 
 function unggahFotoCloudinary(string $fileTmp): string
@@ -7,11 +8,11 @@ function unggahFotoCloudinary(string $fileTmp): string
     $apiKey = getenv("CLOUDINARY_API_KEY") ?: "";
     $apiSecret = getenv("CLOUDINARY_API_SECRET") ?: "";
 
-    // Cadangan konfigurasi untuk XAMPP.
+    // Cadangan konfigurasi lokal XAMPP.
     if ($cloudName === "" || $apiKey === "" || $apiSecret === "") {
         $configPath = __DIR__ . "/../config/cloudinary.php";
 
-        if (file_exists($configPath)) {
+        if (is_file($configPath)) {
             $config = require $configPath;
 
             $cloudName = $cloudName ?: ($config["cloud_name"] ?? "");
@@ -21,10 +22,12 @@ function unggahFotoCloudinary(string $fileTmp): string
     }
 
     if ($cloudName === "" || $apiKey === "" || $apiSecret === "") {
+        error_log("[Cloudinary] Konfigurasi belum lengkap.");
         throw new Exception("Konfigurasi Cloudinary belum lengkap.");
     }
 
     if (!ini_get("allow_url_fopen")) {
+        error_log("[Cloudinary] allow_url_fopen tidak aktif.");
         throw new Exception("PHP Stream tidak tersedia pada server.");
     }
 
@@ -41,6 +44,7 @@ function unggahFotoCloudinary(string $fileTmp): string
     $timestamp = time();
     $folder = "saviride/sepeda";
 
+    // Signature Cloudinary.
     $parameterString = "folder=" . $folder
         . "&timestamp=" . $timestamp;
 
@@ -50,15 +54,11 @@ function unggahFotoCloudinary(string $fileTmp): string
         . rawurlencode($cloudName)
         . "/image/upload";
 
-    // Siapkan data multipart/form-data.
+    // Siapkan multipart/form-data.
     $boundary = "--------------------------" . bin2hex(random_bytes(16));
 
     $filename = basename($fileTmp);
-    $filename = str_replace(
-        ["\\", '"', "\r", "\n"],
-        "_",
-        $filename
-    );
+    $filename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename);
 
     $mimeType = function_exists("mime_content_type")
         ? mime_content_type($fileTmp)
@@ -85,7 +85,7 @@ function unggahFotoCloudinary(string $fileTmp): string
     $body .= $fileContent . "\r\n";
     $body .= "--" . $boundary . "--\r\n";
 
-    // Kirim foto menggunakan PHP Stream, tanpa cURL.
+    // Konfigurasi koneksi PHP Stream.
     $context = stream_context_create([
         "http" => [
             "method" => "POST",
@@ -104,32 +104,51 @@ function unggahFotoCloudinary(string $fileTmp): string
         ]
     ]);
 
+    // Kirim permintaan ke Cloudinary.
     $response = @file_get_contents($url, false, $context);
 
     if ($response === false) {
+        $lastError = error_get_last();
+
+        error_log(
+            "[Cloudinary] Koneksi gagal: " .
+            ($lastError["message"] ?? "Penyebab tidak diketahui")
+        );
+
         throw new Exception("Koneksi ke Cloudinary gagal.");
     }
 
+    // Ambil kode HTTP.
     $httpCode = 0;
 
     if (isset($http_response_header)) {
         foreach ($http_response_header as $header) {
             if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $header, $matches)) {
                 $httpCode = (int) $matches[1];
-                break;
             }
         }
     }
 
     $result = json_decode($response, true);
 
+    // Periksa respons Cloudinary.
     if (
         $httpCode < 200 ||
         $httpCode >= 300 ||
+        !is_array($result) ||
         empty($result["secure_url"])
     ) {
+        $errorMessage = is_array($result)
+            ? ($result["error"]["message"] ?? "Respons tidak valid")
+            : "Respons bukan JSON yang valid";
+
+        error_log(
+            "[Cloudinary] HTTP " . $httpCode .
+            " | " . substr($errorMessage, 0, 500)
+        );
+
         throw new Exception(
-            "Upload Cloudinary gagal. Periksa konfigurasi dan koneksi server."
+            "Upload Cloudinary gagal. Periksa log server."
         );
     }
 
