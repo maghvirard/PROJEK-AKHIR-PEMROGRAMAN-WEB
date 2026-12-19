@@ -1,4 +1,4 @@
-﻿
+
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
@@ -447,22 +447,27 @@ $totalSepeda = mysqli_num_rows($result);
                             <td>
                                 <?php
                                 $fotoSepeda = trim($sepeda["foto"] ?? "");
-                                $lokasiFoto = __DIR__ . "/../" . ltrim($fotoSepeda, "/\\");
+$fotoEksternal = (bool) preg_match('#^https?://#i', $fotoSepeda);
+$lokasiFoto = __DIR__ . "/../" . ltrim($fotoSepeda, "/\\");
 
-                                if (
-                                    $fotoSepeda !== "" &&
-                                    is_file($lokasiFoto)
-                                ):
-                                ?>
-                                    <img
-                                        src="<?= htmlspecialchars("../" . ltrim($fotoSepeda, "/\\"), ENT_QUOTES, "UTF-8"); ?>"
-                                        alt="Foto <?= htmlspecialchars($sepeda["nama_sepeda"] ?? "Sepeda", ENT_QUOTES, "UTF-8"); ?>"
-                                        loading="lazy"
-                                        style="width: 85px; height: 65px; object-fit: cover; border-radius: 10px; border: 2px solid #dceeff;"
-                                    >
-                                <?php else: ?>
-                                    <span style="font-size: 11px; color: #999;">Belum ada foto</span>
-                                <?php endif; ?>
+if (
+    $fotoSepeda !== "" &&
+    ($fotoEksternal || is_file($lokasiFoto))
+):
+?>
+    <img
+        src="<?= htmlspecialchars(
+            $fotoEksternal ? $fotoSepeda : "../" . ltrim($fotoSepeda, "/\\"),
+            ENT_QUOTES,
+            "UTF-8"
+        ); ?>"
+        alt="Foto <?= htmlspecialchars($sepeda["nama_sepeda"] ?? "Sepeda", ENT_QUOTES, "UTF-8"); ?>"
+        loading="lazy"
+        style="width: 85px; height: 65px; object-fit: cover; border-radius: 10px; border: 2px solid #dceeff;"
+    >
+<?php else: ?>
+    <span style="font-size: 11px; color: #999;">Belum ada foto</span>
+<?php endif; ?>
                             </td>
 
                             <td>
@@ -556,4 +561,5 @@ $totalSepeda = mysqli_num_rows($result);
 <?php
 mysqli_free_result($result);
 ?>
+
 

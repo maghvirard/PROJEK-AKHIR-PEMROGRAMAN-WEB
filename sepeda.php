@@ -150,10 +150,17 @@ footer{background:#245da9;color:white;text-align:center;padding:23px;font-size:1
                 }
 
                 $foto = trim($sepeda["foto"] ?? "");
-                $lokasiFoto = __DIR__ . "/" . ltrim($foto, "/\\");
-                $fotoAda = $foto !== "" && is_file($lokasiFoto);
-                $urlFoto = ltrim($foto, "/\\");
-            ?>
+$fotoEksternal = (bool) preg_match('#^https?://#i', $foto);
+
+$lokasiFoto = __DIR__ . "/" . ltrim($foto, "/\\");
+$fotoAda = $foto !== "" && (
+    $fotoEksternal || is_file($lokasiFoto)
+);
+
+$urlFoto = $fotoEksternal
+    ? $foto
+    : ltrim($foto, "/\\");
+?>
 
             <article class="bike-card" data-category="<?= saviEscape($kategori) ?>">
                 <div class="bike-image">
@@ -231,3 +238,4 @@ tombolFilter.forEach(tombol => {
 <?php
 mysqli_free_result($result);
 ?>
+

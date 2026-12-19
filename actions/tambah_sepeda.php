@@ -1,7 +1,7 @@
-
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
+require_once "../includes/cloudinary.php";
 
 wajibRole("admin");
 
@@ -30,7 +30,6 @@ if (
 }
 
 $foto = null;
-$lokasiFile = null;
 
 mysqli_begin_transaction($conn);
 
@@ -40,6 +39,7 @@ try {
         $conn,
         "SELECT id_sepeda FROM bikes WHERE kode_sepeda = ? LIMIT 1"
     );
+
     mysqli_stmt_bind_param($cek, "s", $kode_sepeda);
     mysqli_stmt_execute($cek);
     $hasil = mysqli_stmt_get_result($cek);
@@ -47,6 +47,7 @@ try {
     if (mysqli_num_rows($hasil) > 0) {
         throw new Exception("Kode sepeda sudah digunakan.");
     }
+
     mysqli_stmt_close($cek);
 
     // Periksa kategori
@@ -54,6 +55,7 @@ try {
         $conn,
         "SELECT id_kategori FROM bike_categories WHERE id_kategori = ? LIMIT 1"
     );
+
     mysqli_stmt_bind_param($cekKategori, "i", $id_kategori);
     mysqli_stmt_execute($cekKategori);
     $hasilKategori = mysqli_stmt_get_result($cekKategori);
@@ -61,12 +63,18 @@ try {
     if (mysqli_num_rows($hasilKategori) === 0) {
         throw new Exception("Kategori sepeda tidak ditemukan.");
     }
+
     mysqli_stmt_close($cekKategori);
 
-    // Proses foto jika ada
-    if (isset($_FILES["foto"]) && $_FILES["foto"]["error"] !== UPLOAD_ERR_NO_FILE) {
+    // Upload foto ke Cloudinary jika ada
+    if (
+        isset($_FILES["foto"]) &&
+        $_FILES["foto"]["error"] !== UPLOAD_ERR_NO_FILE
+    ) {
         if ($_FILES["foto"]["error"] !== UPLOAD_ERR_OK) {
-            throw new Exception("Foto gagal diunggah. Periksa ukuran dan file foto.");
+            throw new Exception(
+                "Foto gagal diunggah. Periksa ukuran dan file foto."
+            );
         }
 
         if ($_FILES["foto"]["size"] > 5 * 1024 * 1024) {
@@ -74,44 +82,44 @@ try {
         }
 
         $tmpFile = $_FILES["foto"]["tmp_name"];
+
+        if (!is_uploaded_file($tmpFile)) {
+            throw new Exception("File foto tidak valid.");
+        }
+
         $mime = mime_content_type($tmpFile);
 
         $ekstensiDiizinkan = [
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp"
+            "image/jpeg",
+            "image/png",
+            "image/webp"
         ];
 
-        if (!isset($ekstensiDiizinkan[$mime]) || getimagesize($tmpFile) === false) {
-            throw new Exception("Format foto harus JPG, PNG, atau WEBP.");
+        if (
+            !in_array($mime, $ekstensiDiizinkan, true) ||
+            getimagesize($tmpFile) === false
+        ) {
+            throw new Exception(
+                "Format foto harus JPG, PNG, atau WEBP."
+            );
         }
 
-        $folderUpload = __DIR__ . "/../uploads/sepeda/";
-
-        if (!is_dir($folderUpload)) {
-            if (!mkdir($folderUpload, 0755, true)) {
-                throw new Exception("Folder penyimpanan foto gagal dibuat.");
-            }
-        }
-
-        if (!is_writable($folderUpload)) {
-            throw new Exception("Folder uploads/sepeda tidak dapat ditulisi.");
-        }
-
-        $namaFile = bin2hex(random_bytes(16)) . "." . $ekstensiDiizinkan[$mime];
-        $lokasiFile = $folderUpload . $namaFile;
-
-        if (!move_uploaded_file($tmpFile, $lokasiFile)) {
-            throw new Exception("Foto gagal dipindahkan ke folder penyimpanan.");
-        }
-
-        $foto = "uploads/sepeda/" . $namaFile;
+        $foto = unggahFotoCloudinary($tmpFile);
     }
 
-    // Simpan data sepeda termasuk foto
+    // Simpan data sepeda
     $query = "
         INSERT INTO bikes
-        (id_kategori, kode_sepeda, nama_sepeda, merek, kondisi, status, foto, deskripsi)
+        (
+            id_kategori,
+            kode_sepeda,
+            nama_sepeda,
+            merek,
+            kondisi,
+            status,
+            foto,
+            deskripsi
+        )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ";
 
@@ -133,23 +141,33 @@ try {
     if (!mysqli_stmt_execute($stmt)) {
         throw new Exception("Gagal menyimpan data sepeda.");
     }
+
     mysqli_stmt_close($stmt);
 
     // Catat aktivitas admin
     $id_user = (int) $_SESSION["id_user"];
     $aktivitas = "Menambahkan sepeda";
-    $detail = "Admin menambahkan sepeda " . $kode_sepeda . " - " . $nama_sepeda;
+    $detail = "Admin menambahkan sepeda "
+        . $kode_sepeda . " - " . $nama_sepeda;
 
     $log = mysqli_prepare(
         $conn,
-        "INSERT INTO activity_logs (id_user, aktivitas, detail) VALUES (?, ?, ?)"
+        "INSERT INTO activity_logs (id_user, aktivitas, detail)
+         VALUES (?, ?, ?)"
     );
 
-    mysqli_stmt_bind_param($log, "iss", $id_user, $aktivitas, $detail);
+    mysqli_stmt_bind_param(
+        $log,
+        "iss",
+        $id_user,
+        $aktivitas,
+        $detail
+    );
 
     if (!mysqli_stmt_execute($log)) {
         throw new Exception("Gagal mencatat aktivitas.");
     }
+
     mysqli_stmt_close($log);
 
     mysqli_commit($conn);
@@ -160,9 +178,10 @@ try {
 } catch (Throwable $e) {
     mysqli_rollback($conn);
 
-    if ($lokasiFile !== null && is_file($lokasiFile)) {
-        unlink($lokasiFile);
-    }
+    error_log("[SaViRide Cloudinary] " . $e->getMessage());
 
-    die("Gagal menambahkan sepeda: " . htmlspecialchars($e->getMessage()));
+    die(
+        "Gagal menambahkan sepeda: " .
+        htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8")
+    );
 }

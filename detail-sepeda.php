@@ -1,4 +1,4 @@
-﻿
+
 <?php
 require_once "config/database.php";
 
@@ -60,25 +60,16 @@ if (!$sepeda) {
 }
 
 $foto = trim($sepeda["foto"] ?? "");
+$fotoEksternal = (bool) preg_match('#^https?://#i', $foto);
+
 $lokasiFoto = __DIR__ . "/" . ltrim($foto, "/\\");
-$fotoAda = $foto !== "" && is_file($lokasiFoto);
+$fotoAda = $foto !== "" && (
+    $fotoEksternal || is_file($lokasiFoto)
+);
 
-$bisaDisewa =
-    $sepeda["status"] === "tersedia" &&
-    $sepeda["kondisi"] === "baik" &&
-    $sepeda["harga_per_jam"] !== null;
-
-$status = [
-    "tersedia" => "Tersedia",
-    "disewa" => "Sedang Disewa",
-    "nonaktif" => "Tidak Aktif"
-];
-
-$kondisi = [
-    "baik" => "Baik",
-    "perawatan" => "Dalam Perawatan",
-    "rusak" => "Rusak"
-];
+$urlFoto = $fotoEksternal
+    ? $foto
+    : ltrim($foto, "/\\");
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -159,7 +150,7 @@ h2{font-size:27px;color:#245da9;margin:15px 0 5px}
     <section class="detail-card">
         <div class="photo">
             <?php if ($fotoAda): ?>
-                <img src="<?= e(ltrim($foto, "/\\")) ?>" alt="<?= e($sepeda["nama_sepeda"]) ?>">
+                <img src="<?= e($urlFoto) ?>" alt="<?= e($sepeda["nama_sepeda"]) ?>">
             <?php else: ?>
                 <div class="no-photo">Foto sepeda belum tersedia</div>
             <?php endif; ?>
@@ -234,6 +225,8 @@ h2{font-size:27px;color:#245da9;margin:15px 0 5px}
 </main>
 </body>
 </html>
+
+
 
 
 

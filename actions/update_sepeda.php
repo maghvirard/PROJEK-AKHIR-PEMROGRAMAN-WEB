@@ -1,7 +1,7 @@
-
 <?php
 require_once "../includes/auth.php";
 require_once "../config/database.php";
+require_once "../includes/cloudinary.php";
 
 wajibRole("admin");
 
@@ -31,14 +31,10 @@ if (
     die("Data sepeda tidak valid. Periksa kembali formulir.");
 }
 
-$fotoBaru = null;
-$lokasiFotoBaru = null;
-$fotoLama = null;
-
 mysqli_begin_transaction($conn);
 
 try {
-    // Ambil data sepeda yang akan diedit
+    // Ambil data sepeda lama
     $cek = mysqli_prepare(
         $conn,
         "SELECT id_sepeda, foto
@@ -59,9 +55,10 @@ try {
         throw new Exception("Data sepeda tidak ditemukan.");
     }
 
-    $fotoLama = $dataLama["foto"];
+    // Pertahankan foto lama jika tidak ada foto baru
+    $foto = $dataLama["foto"];
 
-    // Periksa kode sepeda agar tidak duplikat
+    // Periksa kode sepeda
     $cekKode = mysqli_prepare(
         $conn,
         "SELECT id_sepeda
@@ -103,10 +100,7 @@ try {
 
     mysqli_stmt_close($cekKategori);
 
-    // Foto lama digunakan jika tidak ada foto baru
-    $foto = $fotoLama;
-
-    // Proses foto baru jika admin memilih file
+    // Upload foto baru ke Cloudinary
     if (
         isset($_FILES["foto"]) &&
         $_FILES["foto"]["error"] !== UPLOAD_ERR_NO_FILE
@@ -128,39 +122,19 @@ try {
         $mime = mime_content_type($tmpFile);
 
         $formatDiizinkan = [
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp"
+            "image/jpeg",
+            "image/png",
+            "image/webp"
         ];
 
         if (
-            !isset($formatDiizinkan[$mime]) ||
+            !in_array($mime, $formatDiizinkan, true) ||
             getimagesize($tmpFile) === false
         ) {
             throw new Exception("Format foto harus JPG, PNG, atau WEBP.");
         }
 
-        $folderUpload = __DIR__ . "/../uploads/sepeda/";
-
-        if (!is_dir($folderUpload)) {
-            if (!mkdir($folderUpload, 0755, true)) {
-                throw new Exception("Folder penyimpanan foto gagal dibuat.");
-            }
-        }
-
-        if (!is_writable($folderUpload)) {
-            throw new Exception("Folder penyimpanan foto tidak dapat ditulisi.");
-        }
-
-        $namaFile = bin2hex(random_bytes(16)) . "." . $formatDiizinkan[$mime];
-
-        $lokasiFotoBaru = $folderUpload . $namaFile;
-
-        if (!move_uploaded_file($tmpFile, $lokasiFotoBaru)) {
-            throw new Exception("Gagal menyimpan foto baru.");
-        }
-
-        $foto = "uploads/sepeda/" . $namaFile;
+        $foto = unggahFotoCloudinary($tmpFile);
     }
 
     // Perbarui data sepeda
@@ -208,8 +182,8 @@ try {
     }
 
     $aktivitas = "Mengubah data sepeda";
-    $detail = "Admin mengubah data sepeda " .
-              $kode_sepeda . " - " . $nama_sepeda;
+    $detail = "Admin mengubah data sepeda "
+        . $kode_sepeda . " - " . $nama_sepeda;
 
     $log = mysqli_prepare(
         $conn,
@@ -231,26 +205,7 @@ try {
 
     mysqli_stmt_close($log);
 
-    // Simpan perubahan database
     mysqli_commit($conn);
-
-    // Hapus foto lama hanya setelah perubahan berhasil
-    if (
-        $lokasiFotoBaru !== null &&
-        !empty($fotoLama)
-    ) {
-        $folderLama = realpath(__DIR__ . "/../uploads/sepeda");
-        $fileLama = realpath(__DIR__ . "/../" . ltrim($fotoLama, "/\\"));
-
-        if (
-            $folderLama !== false &&
-            $fileLama !== false &&
-            strpos($fileLama, $folderLama . DIRECTORY_SEPARATOR) === 0 &&
-            is_file($fileLama)
-        ) {
-            unlink($fileLama);
-        }
-    }
 
     header("Location: ../admin/sepeda.php?status=edit_berhasil");
     exit;
@@ -258,17 +213,10 @@ try {
 } catch (Throwable $e) {
     mysqli_rollback($conn);
 
-    // Hapus foto baru jika proses database gagal
-    if (
-        $lokasiFotoBaru !== null &&
-        is_file($lokasiFotoBaru)
-    ) {
-        unlink($lokasiFotoBaru);
-    }
+    error_log("[SaViRide Cloudinary Update] " . $e->getMessage());
 
     die(
         "Gagal mengubah data sepeda: " .
         htmlspecialchars($e->getMessage(), ENT_QUOTES, "UTF-8")
     );
 }
-?>

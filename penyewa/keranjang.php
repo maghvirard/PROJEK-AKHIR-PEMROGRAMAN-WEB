@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once "../includes/auth.php";
 require_once "../includes/csrf.php";
 require_once "../config/database.php";
@@ -383,8 +383,16 @@ $jumlah_sepeda = count($daftar_sepeda);
 
             <?php
             $foto = trim($sepeda["foto"] ?? "");
-            $lokasiFoto = __DIR__ . "/../" . ltrim($foto, "/\\");
-            $fotoAda = $foto !== "" && is_file($lokasiFoto);
+$fotoEksternal = (bool) preg_match('#^https?://#i', $foto);
+
+$lokasiFoto = __DIR__ . "/../" . ltrim($foto, "/\\");
+$fotoAda = $foto !== "" && (
+    $fotoEksternal || is_file($lokasiFoto)
+);
+
+$urlFoto = $fotoEksternal
+    ? $foto
+    : "../" . ltrim($foto, "/\\");
             $harga = (float)$sepeda["harga_per_jam"];
             $deposit = (float)$sepeda["jumlah_deposit"];
             $total_sewa += $harga;
@@ -395,7 +403,7 @@ $jumlah_sepeda = count($daftar_sepeda);
 
                 <?php if ($fotoAda): ?>
                     <img
-                        src="<?= htmlspecialchars("../" . ltrim($foto, "/\\"), ENT_QUOTES, "UTF-8"); ?>"
+                        src="<?= htmlspecialchars($urlFoto, ENT_QUOTES, "UTF-8"); ?>"
                         alt="<?= htmlspecialchars($sepeda["nama_sepeda"], ENT_QUOTES, "UTF-8"); ?>"
                     >
                 <?php else: ?>
@@ -495,6 +503,8 @@ $jumlah_sepeda = count($daftar_sepeda);
 
 </body>
 </html>
+
+
 
 
 

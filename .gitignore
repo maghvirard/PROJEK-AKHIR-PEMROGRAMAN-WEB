@@ -12,3 +12,6 @@
 
 !/uploads/tanda_tangan/
 !/uploads/tanda_tangan/.gitkeep
+
+# Konfigurasi Cloudinary (rahasia)
+/config/cloudinary.php

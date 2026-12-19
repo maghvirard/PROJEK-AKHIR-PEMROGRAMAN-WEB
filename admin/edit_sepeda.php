@@ -54,16 +54,23 @@ if (!$resultKategori) {
     die("Gagal mengambil data kategori.");
 }
 
-// Periksa foto lama
+// Periksa foto lama (Cloudinary atau lokal)
 $fotoSepeda = trim($sepeda["foto"] ?? "");
+$fotoEksternal = (bool) preg_match('#^https?://#i', $fotoSepeda);
+
 $lokasiFoto = __DIR__ . "/../" . ltrim($fotoSepeda, "/\\");
 
 $fotoAda = (
     $fotoSepeda !== "" &&
-    is_file($lokasiFoto)
+    (
+        $fotoEksternal ||
+        is_file($lokasiFoto)
+    )
 );
 
-$fotoUrl = "../" . ltrim($fotoSepeda, "/\\");
+$fotoUrl = $fotoEksternal
+    ? $fotoSepeda
+    : "../" . ltrim($fotoSepeda, "/\\");
 ?>
 
 <!DOCTYPE html>
@@ -497,3 +504,4 @@ inputFoto.addEventListener("change", function () {
 <?php
 mysqli_free_result($resultKategori);
 ?>
+

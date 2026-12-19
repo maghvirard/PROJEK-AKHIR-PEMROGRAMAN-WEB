@@ -1,4 +1,4 @@
-﻿
+
 <?php
 require_once "../includes/auth.php";
 wajibRole("penyewa");
@@ -325,11 +325,17 @@ function e($value) {
 
                     <?php
                     $foto = trim($sepeda["foto"] ?? "");
-                    $lokasiFoto = __DIR__ . "/../" . ltrim($foto, "/\\");
-                    $fotoAda = $foto !== "" && is_file($lokasiFoto);
+$fotoEksternal = (bool) preg_match('#^https?://#i', $foto);
 
-                    $urlFoto = "../" . ltrim($foto, "/\\");
-                    ?>
+$lokasiFoto = __DIR__ . "/../" . ltrim($foto, "/\\");
+$fotoAda = $foto !== "" && (
+    $fotoEksternal || is_file($lokasiFoto)
+);
+
+$urlFoto = $fotoEksternal
+    ? $foto
+    : "../" . ltrim($foto, "/\\");
+?>
 
                     <article class="bike-card">
 
@@ -447,6 +453,7 @@ function e($value) {
 
 </body>
 </html>
+
 
 
 
