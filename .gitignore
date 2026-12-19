@@ -7,3 +7,8 @@
 
 !/uploads/profil/.gitkeep
 !/uploads/bukti_pembayaran/.gitkeep
+# Konfigurasi database hosting (rahasia)
+/config/database.infinityfree.php
+
+!/uploads/tanda_tangan/
+!/uploads/tanda_tangan/.gitkeep
