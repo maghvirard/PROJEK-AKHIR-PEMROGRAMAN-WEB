@@ -1,4 +1,3 @@
-
 <?php
 require_once "../includes/auth.php";
 require_once "../includes/csrf.php";
@@ -160,7 +159,8 @@ try {
             id_deposit,
             jumlah_deposit,
             jumlah_dikembalikan,
-            status
+            status,
+            tanggal_pengembalian
         FROM deposits
         WHERE id_booking_item = ?
         LIMIT 1
@@ -186,7 +186,10 @@ try {
 
     if (
         $deposit &&
-        $deposit["status"] !== "menunggu"
+        (
+            $deposit["status"] !== "ditahan" ||
+            !empty($deposit["tanggal_pengembalian"])
+        )
     ) {
         throw new Exception(
             "Deposit sudah diproses atau sedang ditahan. Periksa data deposit terlebih dahulu."
@@ -419,7 +422,8 @@ try {
                 tanggal_pengembalian = NOW(),
                 keterangan = ?
             WHERE id_deposit = ?
-              AND status = 'menunggu'
+              AND status = 'ditahan'
+              AND tanggal_pengembalian IS NULL
         ");
 
         if (!$stmt) {
